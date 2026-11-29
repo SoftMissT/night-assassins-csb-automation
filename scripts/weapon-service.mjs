@@ -468,8 +468,11 @@ export function weaponProfilesForActor(itemProps = {}, actorProps = {}) {
         const choiceKeys = attributeChoiceKeys(profile.formula_texto || rankFormula);
         const propertyKeys = weaponPropertyKeys(itemProps.arma_propriedades);
         const execution = weaponExecutionProfile(itemProps, profile);
+        const rawAttributes = objectList(profile.atributos);
         const sourceAttributes = proficient
-            ? objectList(profile.atributos).map((rule) => ({ ...rule }))
+            ? (rawAttributes.length > 0 ? rawAttributes : objectList(profile.atributos_dano)).map(
+                  (rule) => ({ ...rule })
+              )
             : [];
         const attributes = sourceAttributes.map((rule) => {
             const key = String(rule.key ?? '').toUpperCase();

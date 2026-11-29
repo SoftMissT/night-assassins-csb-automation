@@ -4,7 +4,7 @@
  * Forma é dado: este módulo executa o fluxo único (valida → consome ação/PDR
  * → feeds → acerto/dano → primitivas → chat) para qualquer Respiração
  * migrada, sem conhecer nenhuma pelo nome. Sem imports estáticos de
- * breath-service/hit-service/damage-service (evita ciclo) — tudo entra pelo
+ * breath-service/hit-service/damage-service (evita ciclo) tudo entra pelo
  * `runtime` injetado; os testes injetam um fake.
  */
 
@@ -57,7 +57,8 @@ export async function runCanonicalBreathingForm({
             : resolved.dados;
     const missLimit = dados.primitivas.find((entry) => entry.tipo === 'sequenciaAteErros')?.limite;
     const totalAttacks = attackCount(dados.primitivas);
-    const criticalPdrRefund = dados.primitivas.find((entry) => entry.tipo === 'ataques')?.pdrNoCritico ?? 0;
+    const criticalPdrRefund =
+        dados.primitivas.find((entry) => entry.tipo === 'ataques')?.pdrNoCritico ?? 0;
     const buff = dados.primitivas.find((entry) => entry.tipo === 'buff');
 
     const breathLevel = Math.max(1, Math.trunc(Number(runtime.getBreathLevel?.()) || 1));
@@ -68,9 +69,11 @@ export async function runCanonicalBreathingForm({
 
     const custo = Math.max(0, Math.trunc(Number(dados.custo) || 0));
     const surcharge = Math.max(0, Math.trunc(Number(runtime.getPdrSurcharge?.()) || 0));
+    const discount = Math.max(0, Math.trunc(Number(runtime.getPdrDiscount?.()) || 0));
     const secondary = runtime.getSecondaryUse?.();
     if (secondary && !secondary.ok) return refusal(notify, secondary.reason);
-    const custoTotal = custo + surcharge + (secondary?.cost.pdr ?? 0);
+    const custoBruto = custo + surcharge + (secondary?.cost.pdr ?? 0);
+    const custoTotal = custoBruto > 0 ? Math.max(0, custoBruto - discount) : 0;
     const pdrCurrent = Math.max(0, Math.trunc(Number(runtime.getPdrCurrent?.()) || 0));
     if (custoTotal > pdrCurrent)
         return refusal(
@@ -108,7 +111,8 @@ export async function runCanonicalBreathingForm({
                 return refusal(notify, `PDR insuficiente! Necessário: ${custoTotal}.`);
             if (acoes.length) {
                 const currentAction = await runtime.consumeActions(actor, acoes);
-                if (!currentAction?.ok) return refusal(notify, currentAction?.reason ?? 'Ação indisponível.');
+                if (!currentAction?.ok)
+                    return refusal(notify, currentAction?.reason ?? 'Ação indisponível.');
                 Object.assign(patch, currentAction.patch ?? {});
             }
             Object.assign(patch, latest?.patch);
@@ -124,18 +128,21 @@ export async function runCanonicalBreathingForm({
     };
 
     const attackLike = ATTACK_LIKE_ACTIONS.has(form.acao);
-    const entradas = [{
-        tipoAcao: form.acao ?? 'ataque',
-        dado: dados.dano,
-        fixo: 0,
-        attrs: [],
-        tiposDano: Array.isArray(dados.tiposDano) ? dados.tiposDano : [],
-    }];
+    const entradas = [
+        {
+            tipoAcao: form.acao ?? 'ataque',
+            dado: dados.dano,
+            fixo: 0,
+            attrs: [],
+            tiposDano: Array.isArray(dados.tiposDano) ? dados.tiposDano : [],
+        },
+    ];
     const tecnica = displayName || form.ptName || form.nome || form.id;
 
     let attackHits = 0;
     if (missLimit) {
-        if (activeAttackSequences.has(actor)) return refusal(notify, 'Já existe uma sequência de Acerto em andamento.');
+        if (activeAttackSequences.has(actor))
+            return refusal(notify, 'Já existe uma sequência de Acerto em andamento.');
         activeAttackSequences.add(actor);
         let activation;
         let sequenceHit = null;
@@ -205,7 +212,8 @@ export async function runCanonicalBreathingForm({
                 const { pdrRecovered } = breathingResourceKeys(props);
                 const recovered = Math.max(0, Number(props[pdrRecovered]) || 0);
                 await runtime.applyPatch?.(actor, {
-                    [`system.props.${pdrRecovered}`]: recovered + Math.min(custo, criticalPdrRefund),
+                    [`system.props.${pdrRecovered}`]:
+                        recovered + Math.min(custo, criticalPdrRefund),
                 });
                 refunded = true;
             }
@@ -285,7 +293,14 @@ export async function runCanonicalBreathingForm({
         });
     }
 
-    await runtime.postUsage?.({ actor, form, level, custo: custoTotal,
-        pdv: (secondary?.cost.pdv ?? 0) + (postureUse?.extraPdv ?? 0), dados, displayName });
+    await runtime.postUsage?.({
+        actor,
+        form,
+        level,
+        custo: custoTotal,
+        pdv: (secondary?.cost.pdv ?? 0) + (postureUse?.extraPdv ?? 0),
+        dados,
+        displayName,
+    });
     return { ok: true };
 }

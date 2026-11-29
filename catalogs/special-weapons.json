@@ -7949,15 +7949,15 @@
           "arma_critico": 18,
           "arma_critico_texto": "18 Natural / 16 Natural em Postura Iai",
           "arma_alcance": "1,5m físico / 12m em Cortes Dimensionais",
-          "arma_propriedades": "Acuidade / Morote / Vínculo de Herança",
-          "arma_requisito": "Despertar Verdadeiro: Rank S, Estágio de Unificação e conhecer o Nome Verdadeiro. Uso perfeito: Rank SS e Estágio de Identidade.",
+          "arma_propriedades": "Acuidade / Morote (travado em 7 + FDV + dado) / Vínculo de Herança · Kairen v3.0",
+          "arma_requisito": "Cânone v3.0 (Kairen): progressão Estágio (0–III) × Rank (D–SS) × Capacidade (C-0 a C-IV). Ruptura Temporária CD 15 fixa.",
           "arma_entidade": "Forseti",
           "arma_demonio": "Yamata no Orochi",
           "arma_lado_dominante": "definido pelo Teste 1 da Cerimônia",
           "arma_gatilho_despertar": "definido pelo Teste 3 da Cerimônia",
-          "arma_reacao_entidade": "Contra-ataque",
-          "arma_dano_bonus_texto": "dado evolutivo do Rank incorporado ao dano da arma",
-          "descricao": "<p>Katana dimensional de herança. Cortes que atravessam espaço, postura Iai e lâminas espectrais. Forseti responde com precisão, alcance, deslocamento dimensional e contra-ataque. Yamata no Orochi responde com dano, Sangramento, multiplicação de cortes e possessão.</p>",
+          "arma_reacao_entidade": "Contra-ataque (Zanshin)",
+          "arma_dano_bonus_texto": "dano físico travado em 7 + FDV + dado evolutivo do Rank (Morote não soma FOR ou DEX)",
+          "descricao": "<p>Katana dimensional de herança sob o Cânone v3.0 (Kairen). O dano físico é travado em 7 + FDV + dado evolutivo do Rank (D=1d6, C=1d8, B=1d10, A=1d12, S=2d6, SS=2d8) com acerto em FOR ou DEX. Desbloqueia habilidades por Estágio (Selada, I Pacto Inicial, II Fenda do Herdeiro / Devil Trigger, III Legado do Andarilho da Fenda / Sin Devil Trigger) × Rank × Capacidade (C-0 a C-IV).</p>",
           "arma_ordem": 107,
           "arma_perfis_ataque": [
             {
@@ -8047,7 +8047,7 @@
               "tipos_dano": [
                 "cortante"
               ],
-              "alcance": "1,5m físico / 12m se habilidade permitir",
+              "alcance": "1,5m físico / 12m em Corte do Julgamento",
               "critico": 16
             }
           ],
@@ -8092,257 +8092,203 @@
             }
           },
           "arma_propriedade_especial": {
-            "nome": "Vínculo de Herança",
+            "nome": "Vínculo de Herança (Kairen v3.0)",
             "descricao": "Yamato não usa força bruta como fonte principal de dano. Ela corta melhor quanto mais firme for a vontade do portador.",
-            "acerto": "por ter Acuidade, Yamato usa FOR ou DEX nas rolagens de acerto",
-            "dano": "por causa de Vínculo de Herança, Yamato usa FDV no dano",
-            "morote": "se o portador for proficiente e empunhar Yamato com as duas mãos, o bônus de FDV entra inteiro no dano",
+            "acerto": "por ter Acuidade, Yamato usa FOR ou DEX nas rolagens de acerto físico; técnicas demoníacas Puras (Desmantelar e Hakai) rolam 1d20 + FDV",
+            "dano": "travado em 7 + FDV + dado evolutivo do Rank (/ Cortante)",
+            "morote": "dano travado em 7 + FDV + dado evolutivo do Rank — nunca substitui nem soma FOR ou DEX ao dano base da Yamato",
             "cortes_dimensionais": {
               "alcance": "12m",
-              "descricao": "Cortes Dimensionais são ataques feitos a até 12m. Eles só existem quando uma habilidade da Yamato permite. Um Corte Dimensional ainda é um ataque com a arma, mas não exige contato físico direto."
+              "descricao": "Cortes Dimensionais atingem alvos visíveis a até 12m quando uma habilidade da Yamato permite."
             }
           },
           "arma_postura_iai": {
-            "descricao": "A Postura Iai representa a lâmina parcialmente recolhida, intenção contida e corte liberado no instante exato.",
-            "condicao_entrada": "só pode entrar em Postura Iai se não usar Ação de Movimento voluntária no turno",
+            "descricao": "A Postura Iai representa a lâmina parcialmente recolhida, intenção contida e corte liberado no instante exato (Estágio 0+).",
+            "condicao_entrada": "sem usar Ação de Movimento voluntária no turno",
             "efeitos": [
-              "o próximo ataque com Yamato recebe Vantagem",
-              "o crítico da Yamato passa para 16 Natural",
-              "o benefício vale para apenas 1 ataque por turno"
+              "próximo ataque físico com Yamato recebe Vantagem",
+              "crítico natural passa para 16",
+              "benefício vale para apenas 1 ataque físico no turno (não aplica a Desmantelar ou Hakai)"
             ],
             "perda": [
-              "se o ataque não for realizado até o fim do turno, a Postura Iai se perde",
-              "movimento voluntário quebra a Postura Iai"
+              "se o ataque físico não for realizado até o fim do turno, a Postura Iai se perde",
+              "movimento voluntário cancela a Postura Iai"
             ],
-            "nao_quebra": "movimento forçado por inimigos não quebra a Postura Iai"
+            "nao_quebra": "movimento forçado por inimigos e Passo de Fenda (Estágio III, 1×/rodada) não quebram a Postura Iai"
           },
           "arma_despertar": {
             "estado_selado": "Lâmina Herdada",
             "estado_selado_regras": [
-              "dano da arma",
-              "propriedades",
-              "dado evolutivo do Rank",
+              "dano físico travado em 7 + FDV + dado evolutivo do Rank",
+              "propriedades Acuidade, Morote (sem FOR/DEX) e Vínculo de Herança",
+              "Postura Iai (sem movimento voluntário -> Vantagem + Crítico 16)",
               "efeitos normais de técnicas que usem a arma"
             ],
             "primeiro_despertar": "Fenda do Herdeiro",
             "despertar_verdadeiro": "Legado do Andarilho da Fenda",
-            "requisito_despertar_verdadeiro": "Rank S, Estágio de Unificação e conhecer o Nome Verdadeiro",
-            "uso_perfeito": "Rank SS e Estágio de Identidade"
+            "estagio_1": "Pacto Inicial (Custo de ativação: 60% dos PDV atuais em Sangue de Pacto)",
+            "estagio_2": "Fenda do Herdeiro — Devil Trigger (Custo: 30% PDV; duração C-I=2r, C-II=3r, C-III=4r, C-IV=5r)",
+            "estagio_3": "Legado do Andarilho da Fenda — Sin Devil Trigger (Custo: 10% PDV; duração C-III=2r, C-IV=3r)",
+            "requisito_despertar_verdadeiro": "Rank S, Capacidade C-III+ e pacto com o Nome Verdadeiro",
+            "uso_perfeito": "Rank SS e Capacidade C-IV (Yamato, Legado do Andarilho da Fenda)"
           },
           "arma_habilidades_basais_despertar": {
-            "forseti": {
-              "nome": "Veredito Entre Cortes",
-              "tipo": "Ação Especial",
-              "efeito": "seu próximo ataque com Yamato antes do fim do turno recebe +2 no acerto e pode atingir um alvo a até 12m. O efeito se perde se você não atacar no mesmo turno.",
-              "observacao": "este efeito não aumenta dano. Forseti nunca aumenta dano bruto."
+            "kireme": {
+              "nome": "Kireme · Leitura da Costura (Estágio I)",
+              "tipo": "Ativação por nome (sem ação)",
+              "efeito": "Percebe costuras e vínculos observáveis e aponta ponto plausível de ruptura sem revelar segredos absolutos."
             },
-            "orochi": {
-              "nome": "Oito Gargantas",
-              "tipo": "Ação Especial",
-              "efeito": "seu próximo ataque com Yamato antes do fim do turno recebe o Dano Bônus de Orochi conforme suas Marcas do Demônio. Se acertar, o alvo sofre Sangramento 2 por 1 turno.",
-              "custo": "usar Oito Gargantas cobra Dano de Ferida conforme a tabela de Marcas",
-              "observacao": "Orochi nunca melhora Reação defensiva."
+            "desmantelar": {
+              "nome": "Desmantelar · Corte Invisível (Estágio I · Rank D+)",
+              "tipo": "Ação de Ataque",
+              "efeito": "Ataque 1d20 + FDV contra Defesa a até 12m (1 alvo; até 2 alvos em Rank B+). Causa FDV + dado evolutivo do Rank Cortante sobrenatural e ignora 3 RD (sem base 7, Morote ou Postura Iai)."
             }
           },
           "arma_dano_bonus_orochi": {
             "0": {
-              "bonus": "+1",
-              "custo": "0 Ferida"
+              "bonus": "+0",
+              "custo": "0 Cisão"
+            },
+            "3": {
+              "bonus": "Cisão 3",
+              "custo": "-1 em testes mentais / Disputa do Kairen"
+            },
+            "4": {
+              "bonus": "Cisão 4",
+              "custo": "-2 em testes mentais / Disputa do Kairen"
+            },
+            "5": {
+              "bonus": "Cisão 5+",
+              "custo": "-3 em testes mentais e gatilho de Interferência no Controle"
             },
             "1-2": {
-              "bonus": "+2",
-              "custo": "1 Ferida"
-            },
-            "3-4": {
-              "bonus": "+3",
-              "custo": "1 Ferida"
-            },
-            "5-6": {
-              "bonus": "+4",
-              "custo": "2 Ferida"
-            },
-            "7+": {
-              "bonus": "+5",
-              "custo": "2 Ferida"
-            },
-            "critico": "O Dano Bônus de Orochi é dano direto do golpe e dobra em crítico. O Sangramento não dobra em crítico."
+              "bonus": "Cisão 1–2",
+              "custo": "CD 15 em Ruptura Temporária (sem penalidade numérica)"
+            }
           },
           "arma_efeitos_por_rank": {
             "D": {
-              "nome": "Lâmina da Perfeição",
-              "base": "enquanto Yamato estiver desperta, ataques com ela ignoram 3 pontos de Redução de Dano. Também desbloqueia a Postura Iai.",
-              "forseti": "ao entrar em Postura Iai, você recebe +1 no próximo ataque com Yamato neste turno",
-              "orochi": "ao acertar em Postura Iai, se o alvo já sofreu dano de Yamato neste combate, ele sofre Sangramento 1 por 1 turno"
+              "nome": "Linha Lida · Lâmina da Perfeição · A Linha Está Aqui (Estágio II)",
+              "tecnica_liberada": "Desmantelar / Linha Lida / Lâmina da Perfeição / A Linha Está Aqui",
+              "base": "Estágio I: Desmantelar (1d20+FDV, dano FDV+1d6, ignora 3 RD). Estágio II: marca Linha Lida (não consome ao atacar), golpes físicos contra Linha Lida ignoram 3 RD (Lâmina da Perfeição) e após erro 1×/rodada pode somar +1 Cisão para refazer o teste (A Linha Está Aqui)."
             },
             "C": {
-              "nome": "Shoshin: Lâminas Convocadas",
-              "tecnica_liberada": "Shoshin",
-              "tipo": "Ação Única",
-              "base": "você invoca 3 lâminas espectrais. Elas permanecem até serem usadas ou até o fim da cena. Uma vez por turno de inimigo, quando uma criatura a até 6m agir, você pode disparar 1 lâmina espectral contra ela. A lâmina usa acerto fixo 10 + FDV. Se atingir a Defesa do alvo, causa FDV / Cortante.",
-              "restricoes": [
-                "não causam crítico",
-                "não recebem bônus de dano evolutivo",
-                "não ativam Postura Iai",
-                "não ativam efeitos de contato",
-                "não aplicam status, exceto se Orochi responder"
-              ],
-              "forseti": "você pode disparar uma lâmina contra um inimigo a até 9m em vez de 6m",
-              "orochi": "a lâmina que acertar aplica Sangramento 1 por 1 turno"
+              "nome": "Shoshin · Rapid Slash · Clivar (Estágio II)",
+              "tecnica_liberada": "Shoshin / Rapid Slash / Clivar",
+              "tipo": "Ação Única / Ataque",
+              "base": "Shoshin (1×/Devil Trigger): invoca 3 lâminas espectrais (acerto fixo 10 + FDV, dano FDV Cortante sem crítico). Rapid Slash: avança 3m em linha livre + ataque físico (cancela Iai). Clivar: ataque físico contra Linha Lida adjacente (margem 5+ aplica Desequilibrado)."
             },
             "B": {
-              "nome": "Corte do Julgamento",
-              "tecnica_liberada": "Corte do Julgamento",
+              "nome": "Corte do Julgamento · Upper Slash (Estágio II)",
+              "tecnica_liberada": "Corte do Julgamento / Upper Slash",
               "tipo": "Ação de Ataque",
-              "alcance": "12m",
-              "alvo": "1 criatura visível",
-              "base": "você realiza um corte dimensional contra um alvo a até 12m. Faça uma rolagem de acerto com Yamato. Se acertar, o alvo sofre o dano atual da arma: 7 + FDV + dado evolutivo do Rank / Cortante. Se estiver em Postura Iai, o alvo também sofre Sangramento 2 por 1 turno.",
-              "forseti": "o Corte do Julgamento recebe +1 no acerto",
-              "orochi": "o Corte do Julgamento soma o Dano Bônus de Orochi e paga o custo de Ferida da tabela"
+              "alcance": "12m (Corte do Julgamento) / 1,5m (Upper Slash)",
+              "base": "Corte do Julgamento (Judgment Cut): corte dimensional a 12m (7 + FDV + 1d10), +1 acerto se Linha Lida e aplica Desequilibrado em Iai. Upper Slash: margem 5+ eleva alvo compatível 1,5m. Desmantelar passa a atingir até 2 alvos."
             },
             "A": {
-              "nome": "Mushin: Corte de Espírito",
-              "tecnica_liberada": "Mushin",
-              "tipo": "Ação Especial",
-              "base": "até o fim do turno, seu próximo Corte do Julgamento recebe +2 no acerto. Se o alvo tentar Bloquear e você superar a Defesa dele por 5 ou mais, o bônus de FDV no dano desse ataque se torna irredutível.",
-              "forseti": "após o Corte do Julgamento, você pode se mover 3m sem provocar Ataque de Oportunidade",
-              "orochi": "se o Corte do Julgamento acertar, o alvo fica Vulnerável contra o próximo ataque que receber. O Vulnerável não afeta o golpe que aplicou esse status."
+              "nome": "Mushin · Hakai: Orbe de Destruição · Just Frame (Estágio II)",
+              "tecnica_liberada": "Mushin / Hakai: Orbe de Destruição / Just Frame",
+              "tipo": "Ação Especial / Ataque",
+              "base": "Mushin (Especial): +2 acerto no próximo Corte do Julgamento (FDV irredutível contra Bloqueio margem 5+). Hakai: Orbe (1×/turno, 9m): 1d20+FDV vs Defesa, causa FDV + 1d12 + 2 Cortante sobrenatural, ignora 3 RD. Just Frame: Corte do Julgamento em Iai com margem 5+ gera +1 acerto no próximo Corte."
             },
             "S": {
-              "nome": "Zanshin: Veredito de Retorno",
-              "tecnica_liberada": "Zanshin",
-              "tipo": "Reação",
-              "requisito": "estar em Postura Iai",
-              "base": "você pode usar sua Reação para realizar um Corte do Julgamento contra um inimigo que erra um ataque contra você, entra no seu alcance físico ou sai do seu alcance físico sem Desengajar. Esse Corte do Julgamento usa o dano atual da arma.",
-              "forseti": "o Zanshin é feito com Vantagem",
-              "orochi": "Orochi não concede esta Reação. Se Orochi estiver dominante, esta técnica não pode ser usada."
+              "nome": "Zanshin · Void Slash · Reflexo da Cisão · Estágio III (Corte do Mundo / Hakai: Extinção)",
+              "tecnica_liberada": "Guarda Zanshin / Zanshin / Void Slash / Reflexo da Cisão / Múltiplas Linhas / Separação Superior / Corte do Mundo / Hakai: Extinção",
+              "tipo": "Reação / Completa / Única",
+              "base": "Estágio II (Rank S): Guarda Zanshin & Zanshin (Reação, Vantagem vs Linha Lida), Void Slash (3m máx 3 alvos, Desequilibrado), Reflexo da Cisão (+1 dado evolutivo no próximo golpe físico). Estágio III (Sin Devil Trigger, Rank S + C-III): até 3 Linhas Lidas, Passo de Fenda 3m sem quebrar Iai, Separação Superior, Corte do Mundo (ignora 5 RD, +1 Cisão + CD 15) e Hakai: Extinção da Linha (1d20+FDV, dano FDV + 3×dado = FDV + 6d6 no S ou FDV + 6d8 no SS, ignora 5 RD, +1 Cisão + CD 15)."
             },
             "SS": {
-              "nome": "Fudōshin: Corte Dimensional",
-              "tecnica_liberada": "Fudōshin",
-              "tipo": "Ação Completa",
-              "limite": "1 vez por combate",
-              "area": "raio de 6m",
-              "ponto_de_origem": "ponto visível a até 12m",
-              "base": "você corta o espaço inteiro ao redor de um ponto visível. Faça uma rolagem de acerto com Yamato contra cada inimigo na área. Cada alvo atingido sofre o dano atual da arma: 7 + FDV + 2d8 / Cortante. Alvos com metade ou menos dos PDV máximos ficam Vulneráveis contra o próximo ataque que receberem. Se você estiver em Postura Iai, receba +2 no acerto contra todos os alvos dessa técnica.",
-              "forseti": "após resolver o Fudōshin, você pode se mover até 3m sem provocar Ataque de Oportunidade",
-              "orochi": "você pode ativar Oito Gargantas junto do Fudōshin sem gastar Ação Especial, mas ainda paga o Dano de Ferida. Alvos atingidos também sofrem Sangramento 2 por 2 turnos."
+              "nome": "Fudōshin · Judgement Cut End (Estágio II/III)",
+              "tecnica_liberada": "Fudōshin / Judgement Cut End",
+              "tipo": "Ação Completa (1×/combate)",
+              "area": "raio de 6m em ponto ≤12m",
+              "base": "Fudōshin (Rank SS): corta área de 6m a até 12m (ataques separados, 7 + FDV + 2d8 Cortante); alvos ≤50% PDV ficam Vulneráveis ao próximo ataque. Hakai: Extinção escala para FDV + 6d8 (3×2d8)."
             }
           },
           "arma_testes": {
             "teste_1_lado_dominante": {
-              "1-3": "Orochi domina. Use efeitos de Orochi. Forseti dorme fundo.",
-              "4-8": "Orochi favorecido. Use efeitos de Orochi. Forseti desperta apenas pelo gatilho.",
-              "9-12": "Equilíbrio instável. Ao realizar o Ritual, escolha Forseti ou Orochi.",
-              "13-17": "Forseti favorecido. Use efeitos de Forseti. Orochi desperta apenas pelo gatilho.",
-              "18-20": "Forseti domina. Use efeitos de Forseti. Orochi dorme fundo."
+              "1-3": "Kairen / Orochi domina a pressão inicial. Use efeitos de Kairen / Orochi.",
+              "4-8": "Kairen / Orochi favorecido; Forseti responde ao gatilho de equilíbrio.",
+              "9-12": "Equilíbrio instável sob pacto de Kairen (Ruptura Temporária CD 15 fixa; empate favorece portador).",
+              "13-17": "Forseti favorecido com precisão e Iai; Kairen responde na Cisão.",
+              "18-20": "Forseti domina com clareza; empate em Disputa favorece o portador."
             },
             "teste_2_intensidade_vinculo": {
-              "Vínculo Frágil": "+1",
-              "Vínculo Fraco": "+2",
-              "Vínculo Comum": "+3",
-              "Vínculo Forte": "+4",
-              "Vínculo Profundo": "+5",
-              "Vínculo Absoluto": "+6"
+              "Vínculo Frágil": "+1 (C-0 / C-I · Devil Trigger 2r)",
+              "Vínculo Fraco": "+2 (C-I · Devil Trigger 2r)",
+              "Vínculo Comum": "+3 (C-II · Fenda · Devil Trigger 3r)",
+              "Vínculo Forte": "+4 (C-III · Rank S · Devil Trigger 4r / Sin Devil Trigger 2r)",
+              "Vínculo Profundo": "+5 (C-III / C-IV · Legado)",
+              "Vínculo Absoluto": "+6 (C-IV · Rank SS · Nome Verdadeiro · DT 5r / SDT 3r)"
             },
             "uso_do_vinculo": {
-              "Forseti": "precisão, alcance, deslocamento dimensional e contra-ataque",
-              "Orochi": "dano, Sangramento, multiplicação de cortes e pressão"
+              "Forseti": "precisão, Linha Lida, Iai, Zanshin e Passo de Fenda",
+              "Orochi": "Desmantelar, Hakai (Orbe / Extinção 3×dado), Corte do Mundo e Cisão"
             },
             "teste_3_gatilho_lado_adormecido": {
-              "3-14": "O portador fica com metade ou menos dos PDV máximos.",
-              "15-38": "O portador causa ou sofre um crítico.",
-              "39-57": "Um aliado cai a 0 PDV dentro de 12m.",
-              "58-60": "Gatilho oculto do Mestre."
+              "3-14": "Portador cai para ≤50% PDV durante Liberação.",
+              "15-38": "Causa ou sofre um crítico ou ativa habilidade com +1 Cisão (Corte do Mundo / Hakai: Extinção).",
+              "39-57": "Um aliado cai a 0 PDV dentro de 12m ou Ruptura Temporária (CD 15 fixa).",
+              "58-60": "Gatilho oculto do Mestre / Interferência de Kairen."
             },
             "teste_de_despertar": {
-              "Vínculo Frágil": 11,
-              "Vínculo Fraco": 13,
+              "Vínculo Frágil": 15,
+              "Vínculo Fraco": 15,
               "Vínculo Comum": 15,
-              "Vínculo Forte": 17,
-              "Vínculo Profundo": 19,
-              "Vínculo Absoluto": 21
+              "Vínculo Forte": 15,
+              "Vínculo Profundo": 15,
+              "Vínculo Absoluto": 15
             }
           },
           "arma_ritual": {
             "nome": "Sangue na Bainha",
             "passos": [
               "segurar Yamato com a lâmina parcialmente desembainhada",
-              "cortar a própria palma",
-              "deixar o sangue correr pelo fio e pela bainha",
-              "recolher a lâmina lentamente",
-              "declarar o que precisa separar",
-              "recitar o Pacto de Acordar"
+              "cortar a própria palma e selar o Sangue de Pacto",
+              "Estágio I: 60% PDV · Estágio II (Devil Trigger): 30% PDV · Estágio III (Sin Devil Trigger): 10% PDV",
+              "declarar o que precisa separar e recitar o Pacto correspondente à Capacidade"
             ],
-            "custo": "reduz os PDV atuais para 10% do valor atual, arredondado para cima; o restante é Sangue de Pacto",
+            "custo": "Sangue de Pacto por Estágio (Kairen v3.0): Estágio I = 60% dos PDV atuais · Estágio II = 30% · Estágio III = 10% (mínimo 1 PDV).",
             "regras_sangue_de_pacto": [
-              "não é dano comum",
-              "não pode ser reduzido por RD",
-              "não pode ser transferido",
-              "não pode ser pago com PDR",
-              "não pode ser anulado",
+              "não é dano comum nem pode ser reduzido por RD",
+              "não pode ser pago com PDR nem transferido",
               "não pode reduzir o portador abaixo de 1 PDV",
               "não ativa efeitos que dependem de sofrer dano de inimigo",
-              "não pode ser curado enquanto a arma estiver desperta"
+              "Ruptura Temporária tem CD 15 fixa e nunca causa Possessão automática por falha única"
             ],
-            "pacto_completo": "Meu sangue sela a bainha.\nForseti, julga o intervalo.\nOrochi, abre as oito gargantas.\nQue a distância se curve.\nQue o corte encontre o que está além.\nYamato, separa o mundo."
+            "pacto_completo": "Meu sangue sela a bainha.\nForseti, julga o intervalo.\nOrochi, abre a fenda.\nQue a distância se curve.\nQue o corte encontre a costura.\nYamato, Legado do Andarilho da Fenda — separa o mundo."
           },
           "arma_integracao": {
-            "dualidade": {
-              "duracao": "2 rodadas",
-              "exigencia": "Pacto completo deve ser recitado em voz alta",
-              "limite": "1 vez por combate"
+            "capacidades": {
+              "C-0": "Sem Devil Trigger; apenas Estágio I (Kireme + Desmantelar).",
+              "C-I": "Devil Trigger por 2 rodadas (Fragmento: Yamato).",
+              "C-II": "Devil Trigger por 3 rodadas (Fragmento: Fenda).",
+              "C-III": "Rank S · Devil Trigger 4 rodadas / Sin Devil Trigger 2 rodadas (Fragmento: Legado).",
+              "C-IV": "Rank SS · Devil Trigger 5 rodadas / Sin Devil Trigger 3 rodadas (Yamato, Legado do Andarilho da Fenda)."
             },
-            "simbiose": {
-              "duracao": "3 rodadas",
-              "exigencia": "o portador pode recitar apenas duas linhas do Pacto",
-              "limite": "1 vez por combate",
-              "bonus": "+1 no Teste de Despertar contra o lado adormecido"
-            },
-            "unificacao": {
-              "duracao": "3 rodadas",
-              "exigencia": "o portador pode recitar apenas o nome da arma e declarar o que precisa separar",
-              "limite": "1 vez por combate",
-              "efeito": "uma vez por combate, quando o Gatilho do lado adormecido acontecer, o portador pode permitir o despertar sem teste"
-            },
-            "identidade": {
-              "duracao": "4 rodadas",
-              "exigencia": "o portador não precisa falar a reza em voz alta; basta declarar a intenção do Pacto",
-              "limite": "1 vez por combate",
-              "efeito": "o portador pode usar o Despertar Verdadeiro; uma vez durante o despertar, pode usar um efeito do lado adormecido do mesmo Rank sem realizar Teste de Despertar"
+            "ruptura_cd_fixa": 15,
+            "disputa_mod_kairen": {
+              "D-B": "+3",
+              "A": "+3",
+              "S": "+4",
+              "SS": "+5"
             }
           },
           "arma_emprestimo": {
             "entidade": "Forseti",
-            "efeito": "quando Forseti desperta como lado adormecido, ele permite usar uma vez o efeito de Forseti do seu Rank atual, mesmo que Orochi seja o dominante; depois volta a dormir"
+            "efeito": "Sustenta Postura Iai, Linha Lida e Zanshin; empates na Disputa favorecem o portador."
           },
           "arma_possessao": {
-            "entidade": "Yamata no Orochi",
-            "efeito": "quando Orochi desperta como lado adormecido e o portador falha no Teste de Despertar, o Mestre controla o personagem por 1 turno",
-            "comportamento": [
-              "não usa Reação defensiva ou contra-ataque limpo",
-              "prioriza o alvo já ferido por Yamato",
-              "usa Cortes Dimensionais se houver alvo a até 12m",
-              "tenta aplicar Sangramento",
-              "ignora posicionamento seguro",
-              "não protege aliados",
-              "corta para multiplicar feridas, não para encerrar o combate com precisão"
-            ],
-            "consequencia": "ao fim da possessão, o portador ganha +1 Marca do Demônio"
-          },
-          "arma_despertar_forcado": {
-            "custo": "o portador realiza o Ritual de Sangue na Bainha normalmente e aceita que o lado adormecido tente responder",
-            "teste": "após pagar o Sangue de Pacto, faça o Teste de Despertar",
-            "sucesso": "o lado adormecido desperta até o fim da cena",
-            "falha": "o custo é pago, mas o despertar vem distorcido",
-            "forseti_adormecido": "Forseti concede apenas um efeito de Forseti do Rank atual e volta a dormir",
-            "orochi_adormecido": "Orochi tenta Possessão imediatamente"
+            "entidade": "Kairen (Yamata no Orochi)",
+            "efeito": "Escala por fases progressivas (0 Livre → 1 Influência → 2 Interferência no Controle → 3 Possessão Total por 1 turno), nunca por falha isolada de Ruptura.",
+            "consequencia": "Acúmulo de Cisão aplica penalidade gradual (-1 com 3 Cisão, -2 com 4, -3 com 5+)."
           },
           "arma_marcas_demonio_tabela": {
-            "0": "Sem custo adicional.",
-            "1-2": "Oito Gargantas causa 1 Dano de Ferida.",
-            "3-4": "Oito Gargantas causa 1 Dano de Ferida e Orochi sussurra até o fim da cena.",
-            "5-6": "O custo sobe para 2 Dano de Ferida.",
-            "7+": "O custo é 2 Dano de Ferida e o próximo Teste de Despertar de Orochi é feito com Desvantagem."
+            "0": "Sem penalidade de Cisão.",
+            "1-2": "Cisão 1–2: sem penalidade numérica; exige Ruptura CD 15 nas habilidades de ruptura.",
+            "3-4": "Cisão 3 (-1) / Cisão 4 (-2) em testes mentais e Disputa.",
+            "5-6": "Cisão 5+: -3 em testes mentais / Disputa.",
+            "7+": "Pressão máxima de Kairen: próximo Teste pode sofrer Desvantagem narrativa definida pelo Mestre."
           },
           "arma_vinculo_intensidade": "",
           "arma_vinculo_valor": 0,
@@ -8350,32 +8296,30 @@
           "arma_nome_verdadeiro": {
             "nome_selado": "Yamato",
             "primeiro_fragmento_simbiose": "Fenda",
-            "segundo_fragmento_unificacao": "Veredito",
+            "segundo_fragmento_unificacao": "Legado",
             "nome_verdadeiro": "Yamato, Legado do Andarilho da Fenda"
           },
           "arma_comandos_liberacao": {
-            "liberacao_inicial": "Separa o mundo, Yamato.",
+            "liberacao_inicial": "Separa a costura, Yamato.",
+            "liberacao_fenda": "Abre a fenda, Fenda do Herdeiro.",
             "liberacao_verdadeira": "Corta o intervalo, Yamato, Legado do Andarilho da Fenda."
           },
-          "arma_critico_regra": "O dano atual da arma entra no crítico normalmente. Exemplo em Rank B: (7 + FDV + 1d10 + bônus diretos aplicáveis) × 2. O Dano Bônus de Orochi dobra, porque é dano direto do golpe. Sangramento e Vulnerável não dobram.",
+          "arma_critico_regra": "Ataques físicos rolam 7 + FDV + dado evolutivo (Morote nunca soma FOR/DEX) e dobram dados/fixo no crítico (18 Natural, ou 16 Natural em Postura Iai). Desmantelar (FDV + 1×dado) e Hakai: Extinção (FDV + 3×dado) não recebem base 7 nem Iai.",
           "arma_resumo_rapido": [
-            "Estado Selado: katana de herança, dano evolutivo e propriedades.",
-            "Ritual: corta a mão, banha lâmina e bainha, recolhe Yamato e paga 90% dos PDV atuais.",
-            "Pacto: é somente a reza que acorda a arma.",
-            "Primeiro Despertar: acorda o lado dominante.",
-            "Postura Iai: sem movimento voluntário, próximo ataque com Vantagem e crítico 16.",
-            "Forseti: precisão, alcance, movimento dimensional e contra-ataque.",
-            "Orochi: dano, Sangramento, oito cortes e possessão.",
-            "Nome Verdadeiro: desbloqueia o Legado do Andarilho da Fenda."
+            "Estágio 0 (Selada): 7 + FDV + dado (Morote travado), Postura Iai (Vantagem + Crítico 16).",
+            "Estágio I (60% PDV): Kireme + Desmantelar (1d20+FDV, dano FDV + dado Rank, ignora 3 RD).",
+            "Estágio II — Devil Trigger (30% PDV, 2–5r por C-I..C-IV): Linha Lida, Lâmina da Perfeição, Shoshin, Rapid Slash, Clivar, Corte do Julgamento, Upper Slash, Mushin, Hakai: Orbe, Just Frame, Zanshin, Void Slash, Reflexo da Cisão, Fudōshin.",
+            "Estágio III — Sin Devil Trigger (10% PDV, Rank S/SS + C-III/IV, 2–3r): até 3 Linhas Lidas, Separação Superior, Corte do Mundo e Hakai: Extinção da Linha (FDV + 3×dado, 6d6 S / 6d8 SS).",
+            "Ruptura Temporária CD 15 fixa + Cisão gradual (empate favorece portador)."
           ],
           "arma_especial_estado_atual": "Selado",
           "arma_especial_integracao": "",
           "arma_especial_forma_atual": "Lâmina Herdada",
           "arma_especial_recurso_resumo": "",
-          "arma_especial_estados_json": "[{\"id\":\"selado\",\"nome\":\"Estado Selado: Lâmina Herdada\",\"estado\":\"Selado\",\"forma\":\"Lâmina Herdada\",\"regras\":[\"dano da arma\",\"propriedades\",\"dado evolutivo do Rank\",\"efeitos normais de técnicas que usem a arma\"],\"bloqueios\":[\"nenhum efeito de Forseti fica ativo\",\"nenhum efeito de Yamata no Orochi fica ativo\"]},{\"id\":\"primeiro_despertar\",\"nome\":\"Primeiro Despertar: Fenda do Herdeiro\",\"estado\":\"Primeiro Despertar\",\"forma\":\"Fenda do Herdeiro\",\"ritual\":\"Sangue na Bainha\"}]",
-          "dupla_alma_despertar_json": "{\"estado_selado\":{\"nome\":\"Lâmina Herdada\",\"estado\":\"Selado\"},\"primeiro_despertar\":{\"nome\":\"Fenda do Herdeiro\",\"ritual\":\"Sangue na Bainha\",\"pacto\":\"Pacto de Acordar\",\"lado_ativo\":\"Teste 1 Lado Dominante\",\"lado_adormecido\":\"Gatilho do Teste 3 ou Despertar Forçado\"},\"despertar_verdadeiro\":{\"nome\":\"Legado do Andarilho da Fenda\",\"requisito_minimo\":\"Rank S, Estágio de Unificação e conhecer o Nome Verdadeiro\",\"uso_perfeito\":\"Rank SS e Estágio de Identidade\",\"uso_lado_adormecido\":\"1 vez durante o despertar, efeito do mesmo Rank\",\"orochi\":\"+1 Marca do Demônio ao fim da cena\",\"forseti\":\"efeito sem possessão\"}}",
-          "arma_regra_completa": "<h2>Estado Selado — Lâmina Herdada</h2>\n<p>Forma base da arma.</p>\n<p>Neste estado, Yamato usa apenas:</p>\n<ul><li>dano da arma;</li><li>propriedades;</li><li>dado evolutivo do Rank;</li><li>efeitos normais de técnicas que usem a arma.</li></ul>\n<p>Nenhum efeito de Forseti ou Orochi fica ativo no Estado Selado.</p>\n<p>A arma ainda corta.<br>Mas o espaço não obedece.</p>\n<h2>Primeiro Despertar — Fenda do Herdeiro</h2>\n<p>O Primeiro Despertar acontece quando o portador realiza o <strong>Ritual de Despertar: Sangue na Bainha</strong> e recita o <strong>Pacto de Acordar</strong>.</p>\n<p>Ao despertar, a arma libera o lado definido pelo <strong>Teste 1 Lado Dominante</strong>.</p>\n<ul><li>Se Forseti domina, Yamato desperta como precisão, alcance, movimento dimensional e contra-ataque.</li><li>Se Orochi domina, Yamato desperta como dano, Sangramento e cortes múltiplos.</li><li>Se houver Equilíbrio Instável, o portador escolhe qual lado chama ao realizar o ritual.</li></ul>\n<p>O lado adormecido não acorda junto.</p>\n<p>Ele só desperta pelo <strong>Gatilho do Teste 3</strong> ou por <strong>Despertar Forçado</strong>.</p>\n<h2>Despertar Verdadeiro — Legado do Andarilho da Fenda</h2>\n<p>O Despertar Verdadeiro só pode ser usado depois que o portador descobre o <strong>Nome Verdadeiro da Arma</strong>.</p>\n<p>Nesse estado, Yamato deixa de apenas cortar o espaço.</p>\n<p>Ela decide onde o espaço termina.</p>\n<p>Enquanto estiver no Despertar Verdadeiro:</p>\n<ul><li>o lado dominante continua liderando;</li><li>uma vez durante o despertar, o portador pode usar um efeito do lado adormecido do mesmo Rank;</li><li>se o lado adormecido for Orochi, usar esse efeito concede +1 Marca do Demônio ao fim da cena;</li><li>se o lado adormecido for Forseti, ele concede o efeito sem possessão.</li></ul>\n<p><strong>Requisito mínimo:</strong> Rank S, Estágio de Unificação e conhecer o Nome Verdadeiro.</p>\n<p><strong>Uso perfeito:</strong> Rank SS e Estágio de Identidade.</p>",
-          "arma_marcas_demonio_tabela_json": "{\"bonus\":{\"0\":{\"bonus\":\"+1\",\"custo\":\"0 Ferida\"},\"1-2\":{\"bonus\":\"+2\",\"custo\":\"1 Ferida\"},\"3-4\":{\"bonus\":\"+3\",\"custo\":\"1 Ferida\"},\"5-6\":{\"bonus\":\"+4\",\"custo\":\"2 Ferida\"},\"7+\":{\"bonus\":\"+5\",\"custo\":\"2 Ferida\"},\"critico\":\"O Dano Bônus de Orochi é dano direto do golpe e dobra em crítico. O Sangramento não dobra em crítico.\"},\"consequencias\":{\"0\":\"Sem custo adicional.\",\"1-2\":\"Oito Gargantas causa 1 Dano de Ferida.\",\"3-4\":\"Oito Gargantas causa 1 Dano de Ferida e Orochi sussurra até o fim da cena.\",\"5-6\":\"O custo sobe para 2 Dano de Ferida.\",\"7+\":\"O custo é 2 Dano de Ferida e o próximo Teste de Despertar de Orochi é feito com Desvantagem.\"}}",
+          "arma_especial_estados_json": "[{\"id\":\"selado\",\"nome\":\"Estado Selado: Lâmina Herdada\",\"estado\":\"Selado\",\"forma\":\"Lâmina Herdada\",\"regras\":[\"dano físico travado em 7 + FDV + dado evolutivo do Rank\",\"propriedades Acuidade, Morote (sem FOR/DEX) e Vínculo de Herança\",\"Postura Iai (sem movimento voluntário -> Vantagem + Crítico 16)\",\"efeitos normais de técnicas que usem a arma\"],\"bloqueios\":[\"nenhum efeito de Forseti fica ativo\",\"nenhum efeito de Yamata no Orochi fica ativo\"]},{\"id\":\"primeiro_despertar\",\"nome\":\"Primeiro Despertar: Fenda do Herdeiro\",\"estado\":\"Primeiro Despertar\",\"forma\":\"Fenda do Herdeiro\",\"ritual\":\"Sangue na Bainha\"}]",
+          "dupla_alma_despertar_json": "{\"estado_selado\":{\"nome\":\"Lâmina Herdada\",\"estado\":\"Selado\"},\"estagio_1\":{\"nome\":\"Pacto Inicial\",\"custo\":\"60% PDV\"},\"primeiro_despertar\":{\"nome\":\"Fenda do Herdeiro\",\"custo\":\"30% PDV\",\"duracao\":{\"C-I\":2,\"C-II\":3,\"C-III\":4,\"C-IV\":5}},\"despertar_verdadeiro\":{\"nome\":\"Legado do Andarilho da Fenda\",\"custo\":\"10% PDV\",\"duracao\":{\"C-III\":2,\"C-IV\":3}}}",
+          "arma_regra_completa": "<h2>Yamato, Legado do Andarilho da Fenda (Cânone v3.0 · Kairen)</h2>\n<p>Katana dimensional sob o <strong>Cânone v3.0 (Kairen)</strong>. O dano físico é <strong>travado em <code>7 + FDV + dado evolutivo do Rank</code></strong> (<code>/ Cortante</code>), com <strong>Morote</strong> nunca substituindo ou somando <code>FOR</code>/<code>DEX</code>. As habilidades desbloqueiam pela matriz <strong>Estágio (0–III) × Rank (D–SS) × Capacidade (C-0 a C-IV)</strong>.</p>\n<h3>Estágios de Liberação</h3>\n<ul><li><strong>Estágio 0 — Selada (Lâmina Herdada):</strong> dano físico <code>7 + FDV + dado</code> e <strong>Postura Iai</strong> (Vantagem + Crítico 16 em 1 ataque físico no turno se não usar Movimento voluntário).</li><li><strong>Estágio I — Pacto Inicial (Custo 60% PDV):</strong> libera <strong>Kireme · Leitura da Costura</strong> e <strong>Desmantelar · Corte Invisível</strong> (Rank D+, <code>1d20 + FDV</code>, dano <code>FDV + dado</code> ignorando 3 RD).</li><li><strong>Estágio II — Fenda do Herdeiro / Devil Trigger (Custo 30% PDV · 2–5 rodadas em C-I..C-IV):</strong> libera <em>Linha Lida</em>, <em>Lâmina da Perfeição</em>, <em>A Linha Está Aqui</em>, <em>Shoshin</em> (C), <em>Rapid Slash</em> (C), <em>Clivar</em> (C), <em>Corte do Julgamento</em> (B), <em>Upper Slash</em> (B), <em>Mushin</em> (A), <em>Hakai: Orbe de Destruição</em> (A), <em>Just Frame</em> (A), <em>Guarda Zanshin</em> / <em>Zanshin</em> (S), <em>Void Slash</em> (S), <em>Reflexo da Cisão</em> (S) e <em>Fudōshin</em> (SS).</li><li><strong>Estágio III — Legado do Andarilho da Fenda / Sin Devil Trigger (Custo 10% PDV · Rank S/SS + C-III/IV · 2–3 rodadas):</strong> libera <em>Múltiplas Linhas (até 3)</em>, <em>Separação Superior</em>, <em>Corte do Mundo</em> (ignora 5 RD) e <em>Hakai: Extinção da Linha</em> (<code>FDV + 3×dado</code>: <code>6d6</code> no S, <code>6d8</code> no SS).</li></ul>\n<h3>Cisão &amp; Ruptura Temporária</h3>\n<p>Ruptura Temporária usa <strong>CD 15 fixa</strong> (<code>1d20 + FDV + Mod Kairen + Cisão</code>, empate favorece o portador) e nunca causa Possessão automática por falha isolada.</p>",
+          "arma_marcas_demonio_tabela_json": "{\"bonus\":{\"0\":{\"bonus\":\"+0\",\"custo\":\"0 Cisão\"},\"3\":{\"bonus\":\"Cisão 3\",\"custo\":\"-1 em testes mentais / Disputa do Kairen\"},\"4\":{\"bonus\":\"Cisão 4\",\"custo\":\"-2 em testes mentais / Disputa do Kairen\"},\"5\":{\"bonus\":\"Cisão 5+\",\"custo\":\"-3 em testes mentais e gatilho de Interferência no Controle\"},\"1-2\":{\"bonus\":\"Cisão 1–2\",\"custo\":\"CD 15 em Ruptura Temporária (sem penalidade numérica)\"}},\"consequencias\":{\"0\":\"Sem penalidade de Cisão.\",\"1-2\":\"Cisão 1–2: sem penalidade numérica; exige Ruptura CD 15 nas habilidades de ruptura.\",\"3-4\":\"Cisão 3 (-1) / Cisão 4 (-2) em testes mentais e Disputa.\",\"5-6\":\"Cisão 5+: -3 em testes mentais / Disputa.\",\"7+\":\"Pressão máxima de Kairen: próximo Teste pode sofrer Desvantagem narrativa definida pelo Mestre.\"}}",
           "arma_formulas_por_rank": {
             "D": [
               "7 + FDV + 1d6 / Cortante",
@@ -8411,15 +8355,15 @@
           "arma_formulas_por_rank_json": "{\"D\":[\"7 + FDV + 1d6 / Cortante\",\"7 + FDV + 1d6 / Cortante\",\"7 + FDV + 1d6 / Cortante\"],\"C\":[\"7 + FDV + 1d8 / Cortante\",\"7 + FDV + 1d8 / Cortante\",\"7 + FDV + 1d8 / Cortante\"],\"B\":[\"7 + FDV + 1d10 / Cortante\",\"7 + FDV + 1d10 / Cortante\",\"7 + FDV + 1d10 / Cortante\"],\"A\":[\"7 + FDV + 1d12 / Cortante\",\"7 + FDV + 1d12 / Cortante\",\"7 + FDV + 1d12 / Cortante\"],\"S\":[\"7 + FDV + 2d6 / Cortante\",\"7 + FDV + 2d6 / Cortante\",\"7 + FDV + 2d6 / Cortante\"],\"SS\":[\"7 + FDV + 2d8 / Cortante\",\"7 + FDV + 2d8 / Cortante\",\"7 + FDV + 2d8 / Cortante\"]}",
           "arma_dano_por_rank_json": "{\"D\":{\"nivel\":2,\"dado_evolutivo\":\"1d6\",\"formula\":\"7 + FDV + 1d6 / Cortante\"},\"C\":{\"nivel\":4,\"dado_evolutivo\":\"1d8\",\"formula\":\"7 + FDV + 1d8 / Cortante\"},\"B\":{\"nivel\":6,\"dado_evolutivo\":\"1d10\",\"formula\":\"7 + FDV + 1d10 / Cortante\"},\"A\":{\"nivel\":8,\"dado_evolutivo\":\"1d12\",\"formula\":\"7 + FDV + 1d12 / Cortante\"},\"S\":{\"nivel\":11,\"dado_evolutivo\":\"2d6\",\"formula\":\"7 + FDV + 2d6 / Cortante\"},\"SS\":{\"nivel\":12,\"dado_evolutivo\":\"2d8\",\"formula\":\"7 + FDV + 2d8 / Cortante\"}}",
           "arma_dado_evolutivo_por_rank_json": "{\"D\":\"1d6\",\"C\":\"1d8\",\"B\":\"1d10\",\"A\":\"1d12\",\"S\":\"2d6\",\"SS\":\"2d8\"}",
-          "arma_habilidade_resumo": "Estado Selado — Lâmina Herdada Forma base da arma. Neste estado, Yamato usa apenas: - dano da arma; - propriedades; - dado evolutivo do Rank; - efeitos normais de técnicas que usem a arma. Nenhum efeito de Forseti ou Oro",
-          "arma_especial_habilidades_json": "{\"forseti\":{\"nome\":\"Veredito Entre Cortes\",\"tipo\":\"Ação Especial\",\"efeito\":\"seu próximo ataque com Yamato antes do fim do turno recebe +2 no acerto e pode atingir um alvo a até 12m. O efeito se perde se você não atacar no mesmo turno.\",\"observacao\":\"este efeito não aumenta dano. Forseti nunca aumenta dano bruto.\"},\"orochi\":{\"nome\":\"Oito Gargantas\",\"tipo\":\"Ação Especial\",\"efeito\":\"seu próximo ataque com Yamato antes do fim do turno recebe o Dano Bônus de Orochi conforme suas Marcas do Demônio. Se acertar, o alvo sofre Sangramento 2 por 1 turno.\",\"custo\":\"usar Oito Gargantas cobra Dano de Ferida conforme a tabela de Marcas\",\"observacao\":\"Orochi nunca melhora Reação defensiva.\"}}",
-          "arma_especial_rank_effects_json": "{\"D\":{\"nome\":\"Lâmina da Perfeição\",\"base\":\"enquanto Yamato estiver desperta, ataques com ela ignoram 3 pontos de Redução de Dano. Também desbloqueia a Postura Iai.\",\"forseti\":\"ao entrar em Postura Iai, você recebe +1 no próximo ataque com Yamato neste turno\",\"orochi\":\"ao acertar em Postura Iai, se o alvo já sofreu dano de Yamato neste combate, ele sofre Sangramento 1 por 1 turno\"},\"C\":{\"nome\":\"Shoshin: Lâminas Convocadas\",\"tecnica_liberada\":\"Shoshin\",\"tipo\":\"Ação Única\",\"base\":\"você invoca 3 lâminas espectrais. Elas permanecem até serem usadas ou até o fim da cena. Uma vez por turno de inimigo, quando uma criatura a até 6m agir, você pode disparar 1 lâmina espectral contra ela. A lâmina usa acerto fixo 10 + FDV. Se atingir a Defesa do alvo, causa FDV / Cortante.\",\"restricoes\":[\"não causam crítico\",\"não recebem bônus de dano evolutivo\",\"não ativam Postura Iai\",\"não ativam efeitos de contato\",\"não aplicam status, exceto se Orochi responder\"],\"forseti\":\"você pode disparar uma lâmina contra um inimigo a até 9m em vez de 6m\",\"orochi\":\"a lâmina que acertar aplica Sangramento 1 por 1 turno\"},\"B\":{\"nome\":\"Corte do Julgamento\",\"tecnica_liberada\":\"Corte do Julgamento\",\"tipo\":\"Ação de Ataque\",\"alcance\":\"12m\",\"alvo\":\"1 criatura visível\",\"base\":\"você realiza um corte dimensional contra um alvo a até 12m. Faça uma rolagem de acerto com Yamato. Se acertar, o alvo sofre o dano atual da arma: 7 + FDV + dado evolutivo do Rank / Cortante. Se estiver em Postura Iai, o alvo também sofre Sangramento 2 por 1 turno.\",\"forseti\":\"o Corte do Julgamento recebe +1 no acerto\",\"orochi\":\"o Corte do Julgamento soma o Dano Bônus de Orochi e paga o custo de Ferida da tabela\"},\"A\":{\"nome\":\"Mushin: Corte de Espírito\",\"tecnica_liberada\":\"Mushin\",\"tipo\":\"Ação Especial\",\"base\":\"até o fim do turno, seu próximo Corte do Julgamento recebe +2 no acerto. Se o alvo tentar Bloquear e você superar a Defesa dele por 5 ou mais, o bônus de FDV no dano desse ataque se torna irredutível.\",\"forseti\":\"após o Corte do Julgamento, você pode se mover 3m sem provocar Ataque de Oportunidade\",\"orochi\":\"se o Corte do Julgamento acertar, o alvo fica Vulnerável contra o próximo ataque que receber. O Vulnerável não afeta o golpe que aplicou esse status.\"},\"S\":{\"nome\":\"Zanshin: Veredito de Retorno\",\"tecnica_liberada\":\"Zanshin\",\"tipo\":\"Reação\",\"requisito\":\"estar em Postura Iai\",\"base\":\"você pode usar sua Reação para realizar um Corte do Julgamento contra um inimigo que erra um ataque contra você, entra no seu alcance físico ou sai do seu alcance físico sem Desengajar. Esse Corte do Julgamento usa o dano atual da arma.\",\"forseti\":\"o Zanshin é feito com Vantagem\",\"orochi\":\"Orochi não concede esta Reação. Se Orochi estiver dominante, esta técnica não pode ser usada.\"},\"SS\":{\"nome\":\"Fudōshin: Corte Dimensional\",\"tecnica_liberada\":\"Fudōshin\",\"tipo\":\"Ação Completa\",\"limite\":\"1 vez por combate\",\"area\":\"raio de 6m\",\"ponto_de_origem\":\"ponto visível a até 12m\",\"base\":\"você corta o espaço inteiro ao redor de um ponto visível. Faça uma rolagem de acerto com Yamato contra cada inimigo na área. Cada alvo atingido sofre o dano atual da arma: 7 + FDV + 2d8 / Cortante. Alvos com metade ou menos dos PDV máximos ficam Vulneráveis contra o próximo ataque que receberem. Se você estiver em Postura Iai, receba +2 no acerto contra todos os alvos dessa técnica.\",\"forseti\":\"após resolver o Fudōshin, você pode se mover até 3m sem provocar Ataque de Oportunidade\",\"orochi\":\"você pode ativar Oito Gargantas junto do Fudōshin sem gastar Ação Especial, mas ainda paga o Dano de Ferida. Alvos atingidos também sofrem Sangramento 2 por 2 turnos.\"}}",
-          "arma_especial_integracao_json": "{\"dualidade\":{\"duracao\":\"2 rodadas\",\"exigencia\":\"Pacto completo deve ser recitado em voz alta\",\"limite\":\"1 vez por combate\"},\"simbiose\":{\"duracao\":\"3 rodadas\",\"exigencia\":\"o portador pode recitar apenas duas linhas do Pacto\",\"limite\":\"1 vez por combate\",\"bonus\":\"+1 no Teste de Despertar contra o lado adormecido\"},\"unificacao\":{\"duracao\":\"3 rodadas\",\"exigencia\":\"o portador pode recitar apenas o nome da arma e declarar o que precisa separar\",\"limite\":\"1 vez por combate\",\"efeito\":\"uma vez por combate, quando o Gatilho do lado adormecido acontecer, o portador pode permitir o despertar sem teste\"},\"identidade\":{\"duracao\":\"4 rodadas\",\"exigencia\":\"o portador não precisa falar a reza em voz alta; basta declarar a intenção do Pacto\",\"limite\":\"1 vez por combate\",\"efeito\":\"o portador pode usar o Despertar Verdadeiro; uma vez durante o despertar, pode usar um efeito do lado adormecido do mesmo Rank sem realizar Teste de Despertar\"}}",
-          "dupla_alma_vinculo_json": "{\"entidade\":\"Forseti\",\"demonio\":\"Yamata no Orochi\",\"intensidade\":\"\",\"valor\":0,\"teste_2\":{\"Vínculo Frágil\":\"+1\",\"Vínculo Fraco\":\"+2\",\"Vínculo Comum\":\"+3\",\"Vínculo Forte\":\"+4\",\"Vínculo Profundo\":\"+5\",\"Vínculo Absoluto\":\"+6\"}}",
-          "dupla_alma_cerimonia_json": "{\"teste_1_lado_dominante\":{\"1-3\":\"Orochi domina. Use efeitos de Orochi. Forseti dorme fundo.\",\"4-8\":\"Orochi favorecido. Use efeitos de Orochi. Forseti desperta apenas pelo gatilho.\",\"9-12\":\"Equilíbrio instável. Ao realizar o Ritual, escolha Forseti ou Orochi.\",\"13-17\":\"Forseti favorecido. Use efeitos de Forseti. Orochi desperta apenas pelo gatilho.\",\"18-20\":\"Forseti domina. Use efeitos de Forseti. Orochi dorme fundo.\"},\"teste_2_intensidade_vinculo\":{\"Vínculo Frágil\":\"+1\",\"Vínculo Fraco\":\"+2\",\"Vínculo Comum\":\"+3\",\"Vínculo Forte\":\"+4\",\"Vínculo Profundo\":\"+5\",\"Vínculo Absoluto\":\"+6\"},\"uso_do_vinculo\":{\"Forseti\":\"precisão, alcance, deslocamento dimensional e contra-ataque\",\"Orochi\":\"dano, Sangramento, multiplicação de cortes e pressão\"},\"teste_3_gatilho_lado_adormecido\":{\"3-14\":\"O portador fica com metade ou menos dos PDV máximos.\",\"15-38\":\"O portador causa ou sofre um crítico.\",\"39-57\":\"Um aliado cai a 0 PDV dentro de 12m.\",\"58-60\":\"Gatilho oculto do Mestre.\"},\"teste_de_despertar\":{\"Vínculo Frágil\":11,\"Vínculo Fraco\":13,\"Vínculo Comum\":15,\"Vínculo Forte\":17,\"Vínculo Profundo\":19,\"Vínculo Absoluto\":21}}",
+          "arma_habilidade_resumo": "Yamato, Legado do Andarilho da Fenda (Cânone v3.0 · Kairen) Katana dimensional sob o Cânone v3.0 (Kairen). O dano físico é travado em 7 + FDV + dado evolutivo do Rank (/ Cortante), com Morote nunca substituindo ou somand",
+          "arma_especial_habilidades_json": "{\"kireme\":{\"nome\":\"Kireme · Leitura da Costura (Estágio I)\",\"tipo\":\"Ativação por nome (sem ação)\",\"efeito\":\"Percebe costuras e vínculos observáveis e aponta ponto plausível de ruptura sem revelar segredos absolutos.\"},\"desmantelar\":{\"nome\":\"Desmantelar · Corte Invisível (Estágio I · Rank D+)\",\"tipo\":\"Ação de Ataque\",\"efeito\":\"Ataque 1d20 + FDV contra Defesa a até 12m (1 alvo; até 2 alvos em Rank B+). Causa FDV + dado evolutivo do Rank Cortante sobrenatural e ignora 3 RD (sem base 7, Morote ou Postura Iai).\"}}",
+          "arma_especial_rank_effects_json": "{\"D\":{\"nome\":\"Linha Lida · Lâmina da Perfeição · A Linha Está Aqui (Estágio II)\",\"tecnica_liberada\":\"Desmantelar / Linha Lida / Lâmina da Perfeição / A Linha Está Aqui\",\"base\":\"Estágio I: Desmantelar (1d20+FDV, dano FDV+1d6, ignora 3 RD). Estágio II: marca Linha Lida (não consome ao atacar), golpes físicos contra Linha Lida ignoram 3 RD (Lâmina da Perfeição) e após erro 1×/rodada pode somar +1 Cisão para refazer o teste (A Linha Está Aqui).\"},\"C\":{\"nome\":\"Shoshin · Rapid Slash · Clivar (Estágio II)\",\"tecnica_liberada\":\"Shoshin / Rapid Slash / Clivar\",\"tipo\":\"Ação Única / Ataque\",\"base\":\"Shoshin (1×/Devil Trigger): invoca 3 lâminas espectrais (acerto fixo 10 + FDV, dano FDV Cortante sem crítico). Rapid Slash: avança 3m em linha livre + ataque físico (cancela Iai). Clivar: ataque físico contra Linha Lida adjacente (margem 5+ aplica Desequilibrado).\"},\"B\":{\"nome\":\"Corte do Julgamento · Upper Slash (Estágio II)\",\"tecnica_liberada\":\"Corte do Julgamento / Upper Slash\",\"tipo\":\"Ação de Ataque\",\"alcance\":\"12m (Corte do Julgamento) / 1,5m (Upper Slash)\",\"base\":\"Corte do Julgamento (Judgment Cut): corte dimensional a 12m (7 + FDV + 1d10), +1 acerto se Linha Lida e aplica Desequilibrado em Iai. Upper Slash: margem 5+ eleva alvo compatível 1,5m. Desmantelar passa a atingir até 2 alvos.\"},\"A\":{\"nome\":\"Mushin · Hakai: Orbe de Destruição · Just Frame (Estágio II)\",\"tecnica_liberada\":\"Mushin / Hakai: Orbe de Destruição / Just Frame\",\"tipo\":\"Ação Especial / Ataque\",\"base\":\"Mushin (Especial): +2 acerto no próximo Corte do Julgamento (FDV irredutível contra Bloqueio margem 5+). Hakai: Orbe (1×/turno, 9m): 1d20+FDV vs Defesa, causa FDV + 1d12 + 2 Cortante sobrenatural, ignora 3 RD. Just Frame: Corte do Julgamento em Iai com margem 5+ gera +1 acerto no próximo Corte.\"},\"S\":{\"nome\":\"Zanshin · Void Slash · Reflexo da Cisão · Estágio III (Corte do Mundo / Hakai: Extinção)\",\"tecnica_liberada\":\"Guarda Zanshin / Zanshin / Void Slash / Reflexo da Cisão / Múltiplas Linhas / Separação Superior / Corte do Mundo / Hakai: Extinção\",\"tipo\":\"Reação / Completa / Única\",\"base\":\"Estágio II (Rank S): Guarda Zanshin & Zanshin (Reação, Vantagem vs Linha Lida), Void Slash (3m máx 3 alvos, Desequilibrado), Reflexo da Cisão (+1 dado evolutivo no próximo golpe físico). Estágio III (Sin Devil Trigger, Rank S + C-III): até 3 Linhas Lidas, Passo de Fenda 3m sem quebrar Iai, Separação Superior, Corte do Mundo (ignora 5 RD, +1 Cisão + CD 15) e Hakai: Extinção da Linha (1d20+FDV, dano FDV + 3×dado = FDV + 6d6 no S ou FDV + 6d8 no SS, ignora 5 RD, +1 Cisão + CD 15).\"},\"SS\":{\"nome\":\"Fudōshin · Judgement Cut End (Estágio II/III)\",\"tecnica_liberada\":\"Fudōshin / Judgement Cut End\",\"tipo\":\"Ação Completa (1×/combate)\",\"area\":\"raio de 6m em ponto ≤12m\",\"base\":\"Fudōshin (Rank SS): corta área de 6m a até 12m (ataques separados, 7 + FDV + 2d8 Cortante); alvos ≤50% PDV ficam Vulneráveis ao próximo ataque. Hakai: Extinção escala para FDV + 6d8 (3×2d8).\"}}",
+          "arma_especial_integracao_json": "{\"capacidades\":{\"C-0\":\"Sem Devil Trigger; apenas Estágio I (Kireme + Desmantelar).\",\"C-I\":\"Devil Trigger por 2 rodadas (Fragmento: Yamato).\",\"C-II\":\"Devil Trigger por 3 rodadas (Fragmento: Fenda).\",\"C-III\":\"Rank S · Devil Trigger 4 rodadas / Sin Devil Trigger 2 rodadas (Fragmento: Legado).\",\"C-IV\":\"Rank SS · Devil Trigger 5 rodadas / Sin Devil Trigger 3 rodadas (Yamato, Legado do Andarilho da Fenda).\"},\"ruptura_cd_fixa\":15,\"disputa_mod_kairen\":{\"D-B\":\"+3\",\"A\":\"+3\",\"S\":\"+4\",\"SS\":\"+5\"}}",
+          "dupla_alma_vinculo_json": "{\"entidade\":\"Forseti\",\"demonio\":\"Yamata no Orochi\",\"intensidade\":\"\",\"valor\":0,\"teste_2\":{\"Vínculo Frágil\":\"+1 (C-0 / C-I · Devil Trigger 2r)\",\"Vínculo Fraco\":\"+2 (C-I · Devil Trigger 2r)\",\"Vínculo Comum\":\"+3 (C-II · Fenda · Devil Trigger 3r)\",\"Vínculo Forte\":\"+4 (C-III · Rank S · Devil Trigger 4r / Sin Devil Trigger 2r)\",\"Vínculo Profundo\":\"+5 (C-III / C-IV · Legado)\",\"Vínculo Absoluto\":\"+6 (C-IV · Rank SS · Nome Verdadeiro · DT 5r / SDT 3r)\"}}",
+          "dupla_alma_cerimonia_json": "{\"teste_1_lado_dominante\":{\"1-3\":\"Kairen / Orochi domina a pressão inicial. Use efeitos de Kairen / Orochi.\",\"4-8\":\"Kairen / Orochi favorecido; Forseti responde ao gatilho de equilíbrio.\",\"9-12\":\"Equilíbrio instável sob pacto de Kairen (Ruptura Temporária CD 15 fixa; empate favorece portador).\",\"13-17\":\"Forseti favorecido com precisão e Iai; Kairen responde na Cisão.\",\"18-20\":\"Forseti domina com clareza; empate em Disputa favorece o portador.\"},\"teste_2_intensidade_vinculo\":{\"Vínculo Frágil\":\"+1 (C-0 / C-I · Devil Trigger 2r)\",\"Vínculo Fraco\":\"+2 (C-I · Devil Trigger 2r)\",\"Vínculo Comum\":\"+3 (C-II · Fenda · Devil Trigger 3r)\",\"Vínculo Forte\":\"+4 (C-III · Rank S · Devil Trigger 4r / Sin Devil Trigger 2r)\",\"Vínculo Profundo\":\"+5 (C-III / C-IV · Legado)\",\"Vínculo Absoluto\":\"+6 (C-IV · Rank SS · Nome Verdadeiro · DT 5r / SDT 3r)\"},\"uso_do_vinculo\":{\"Forseti\":\"precisão, Linha Lida, Iai, Zanshin e Passo de Fenda\",\"Orochi\":\"Desmantelar, Hakai (Orbe / Extinção 3×dado), Corte do Mundo e Cisão\"},\"teste_3_gatilho_lado_adormecido\":{\"3-14\":\"Portador cai para ≤50% PDV durante Liberação.\",\"15-38\":\"Causa ou sofre um crítico ou ativa habilidade com +1 Cisão (Corte do Mundo / Hakai: Extinção).\",\"39-57\":\"Um aliado cai a 0 PDV dentro de 12m ou Ruptura Temporária (CD 15 fixa).\",\"58-60\":\"Gatilho oculto do Mestre / Interferência de Kairen.\"},\"teste_de_despertar\":{\"Vínculo Frágil\":15,\"Vínculo Fraco\":15,\"Vínculo Comum\":15,\"Vínculo Forte\":15,\"Vínculo Profundo\":15,\"Vínculo Absoluto\":15}}",
           "dupla_alma_despertar_runtime_json": "{}",
           "arma_especial_despertar_runtime_json": "{}",
-          "arma_perfis_ataque_json": "[{\"nome\":\"Corte Físico\",\"formula_texto\":\"7 + FDV + dado evolutivo / Cortante\",\"dano_fixo\":7,\"dano_dados\":\"\",\"atributos_dano\":[{\"key\":\"FDV\",\"multiplicador\":1,\"escolha\":false}],\"atributos_acerto\":[{\"key\":\"FOR\",\"multiplicador\":1,\"escolha\":true},{\"key\":\"DEX\",\"multiplicador\":1,\"escolha\":true}],\"tipos_dano\":[\"cortante\"],\"alcance\":\"1,5m\",\"critico\":18},{\"nome\":\"Corte Dimensional\",\"formula_texto\":\"7 + FDV + dado evolutivo / Cortante\",\"dano_fixo\":7,\"dano_dados\":\"\",\"atributos_dano\":[{\"key\":\"FDV\",\"multiplicador\":1,\"escolha\":false}],\"atributos_acerto\":[{\"key\":\"FOR\",\"multiplicador\":1,\"escolha\":true},{\"key\":\"DEX\",\"multiplicador\":1,\"escolha\":true}],\"tipos_dano\":[\"cortante\"],\"alcance\":\"12m\",\"critico\":18},{\"nome\":\"Postura Iai\",\"formula_texto\":\"7 + FDV + dado evolutivo / Cortante\",\"dano_fixo\":7,\"dano_dados\":\"\",\"atributos_dano\":[{\"key\":\"FDV\",\"multiplicador\":1,\"escolha\":false}],\"atributos_acerto\":[{\"key\":\"FOR\",\"multiplicador\":1,\"escolha\":true},{\"key\":\"DEX\",\"multiplicador\":1,\"escolha\":true}],\"tipos_dano\":[\"cortante\"],\"alcance\":\"1,5m físico / 12m se habilidade permitir\",\"critico\":16}]",
+          "arma_perfis_ataque_json": "[{\"nome\":\"Corte Físico\",\"formula_texto\":\"7 + FDV + dado evolutivo / Cortante\",\"dano_fixo\":7,\"dano_dados\":\"\",\"atributos_dano\":[{\"key\":\"FDV\",\"multiplicador\":1,\"escolha\":false}],\"atributos_acerto\":[{\"key\":\"FOR\",\"multiplicador\":1,\"escolha\":true},{\"key\":\"DEX\",\"multiplicador\":1,\"escolha\":true}],\"tipos_dano\":[\"cortante\"],\"alcance\":\"1,5m\",\"critico\":18},{\"nome\":\"Corte Dimensional\",\"formula_texto\":\"7 + FDV + dado evolutivo / Cortante\",\"dano_fixo\":7,\"dano_dados\":\"\",\"atributos_dano\":[{\"key\":\"FDV\",\"multiplicador\":1,\"escolha\":false}],\"atributos_acerto\":[{\"key\":\"FOR\",\"multiplicador\":1,\"escolha\":true},{\"key\":\"DEX\",\"multiplicador\":1,\"escolha\":true}],\"tipos_dano\":[\"cortante\"],\"alcance\":\"12m\",\"critico\":18},{\"nome\":\"Postura Iai\",\"formula_texto\":\"7 + FDV + dado evolutivo / Cortante\",\"dano_fixo\":7,\"dano_dados\":\"\",\"atributos_dano\":[{\"key\":\"FDV\",\"multiplicador\":1,\"escolha\":false}],\"atributos_acerto\":[{\"key\":\"FOR\",\"multiplicador\":1,\"escolha\":true},{\"key\":\"DEX\",\"multiplicador\":1,\"escolha\":true}],\"tipos_dano\":[\"cortante\"],\"alcance\":\"1,5m físico / 12m em Corte do Julgamento\",\"critico\":16}]",
           "arma_mecanicas_json": "[]",
           "arma_dano_atributo_json": "[\"FDV\"]",
           "arma_tipos_dano_json": "[\"cortante\"]",

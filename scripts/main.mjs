@@ -14,9 +14,16 @@ import { reloadWeaponItem, rollDamage, rollWeaponItem } from './damage-service.m
 import { openDamagePresetManager } from './dialogs/damage-preset-manager.mjs';
 import { openNpcVitals } from './npc-vitals-service.mjs';
 import { registerDreamPassiveEngine } from './dream-passive-service.mjs';
-import { registerCombatPassiveEngine, openBreathingPassiveManager } from './breathing-combat-passives.mjs';
+import {
+    registerCombatPassiveEngine,
+    openBreathingPassiveManager,
+} from './breathing-combat-passives.mjs';
 import { recognizeNpcBreathing } from './npc-breathing-recognition.mjs';
-import { backfillPassiveSummaries, injectPassiveSummary, refreshPassiveSummaryForItem } from './passive-summary-service.mjs';
+import {
+    backfillPassiveSummaries,
+    injectPassiveSummary,
+    refreshPassiveSummaryForItem,
+} from './passive-summary-service.mjs';
 import { promptTemplateSyncAfterUpdate, syncWorldTemplates } from './template-sync-service.mjs';
 import { guardVanillaChoices } from './vanilla-choice-guard.mjs';
 import {
@@ -157,17 +164,32 @@ import { registerOniRegenerationEngine, useOniRegeneration } from './oni/regener
 import { registerWeaponModeEngine } from './weapon-service.mjs';
 import { registerWeaponCreationAudit } from './weapon-creation-audit.mjs';
 import {
+    executeYamatoV3Ability,
+    getYamatoV3State,
     openSpecialWeaponAbilities,
+    openYamatoV3Console,
     registerSpecialWeaponRuntime,
     rollSpecialWeaponItem,
     useSpecialWeaponAbility,
 } from './special-weapon-service.mjs';
+import {
+    getBladeSoulState,
+    openBladeSoulManager,
+    playBladeSoulCinematic,
+    registerBladeSoulRuntime,
+} from './blade-soul-service.mjs';
+import { bladeSoulBreathingPdrDiscount } from './blade-soul-core.mjs';
 import {
     dualSoulCeremonyCompleted,
     getDualSoulCeremonyState,
     isDualSoulWeapon,
     openDualSoulCeremony,
 } from './dual-soul-ceremony-service.mjs';
+import {
+    openBloodPactRitualTool,
+    playBloodPactCinematic,
+    registerBloodPactCinematicRuntime,
+} from './blood-pact-cinematic-service.mjs';
 import {
     dualSoulAwakeningPending,
     getDualSoulAwakeningRuntime,
@@ -239,22 +261,29 @@ Hooks.once('init', () => {
  * @returns {void}
  */
 const rulesProfileSync = new WeakSet();
-
 async function syncSheetRulesProfile(actor) {
     const props = actor?.system?.props;
     const kind = actorKind(actor);
-    if (!props || !actor.update || !actor.isOwner || !['npc', 'slayer', 'oni'].includes(kind)) return;
+    if (!props || !actor.update || !actor.isOwner || !['npc', 'slayer', 'oni'].includes(kind))
+        return;
     if (rulesProfileSync.has(actor)) return;
-    const update = Object.fromEntries(Object.entries(sheetRuleFlags())
-        .filter(([key, value]) => Number(props[key] ?? 0) !== value)
-        .map(([key, value]) => [`system.props.${key}`, value]));
+    const update = Object.fromEntries(
+        Object.entries(sheetRuleFlags())
+            .filter(([key, value]) => Number(props[key] ?? 0) !== value)
+            .map(([key, value]) => [`system.props.${key}`, value])
+    );
     const migratedClass = vanillaClassFromHomebrew(props, kind);
     if (migratedClass) update['system.props.na_vanilla_class'] = migratedClass;
     if (!Object.keys(update).length) return;
     rulesProfileSync.add(actor);
     try {
-        await actor.update(update, { naCsbAutomation: true, naRulesProfile: true });
-    } finally { rulesProfileSync.delete(actor); }
+        await actor.update(update, {
+            naCsbAutomation: true,
+            naRulesProfile: true,
+        });
+    } finally {
+        rulesProfileSync.delete(actor);
+    }
 }
 
 function tagNightAssassinsSheet(app, html) {
@@ -277,7 +306,7 @@ function tagNightAssassinsSheet(app, html) {
         target?.classList?.add(kindClass);
     }
     if (el) fillMissingSheetAttributes(el, actor);
-    void syncSheetRulesProfile(actor).catch(error => ui.notifications.error(error.message));
+    void syncSheetRulesProfile(actor).catch((error) => ui.notifications.error(error.message));
 }
 Hooks.once('ready', async () => {
     if (game.system.id !== 'custom-system-builder') {
@@ -287,11 +316,15 @@ Hooks.once('ready', async () => {
         return;
     }
     if (game.user?.isGM) {
-        const primary = [...(game.users ?? [])].filter(user => user.active && user.isGM)
+        const primary = [...(game.users ?? [])]
+            .filter((user) => user.active && user.isGM)
             .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
         if (!primary || primary.id === game.user.id) {
-            try { await migrateRulesSelection(); }
-            catch (error) { console.warn(`[${MODULE_ID}] Seleção legada de regras não migrada`, error.message); }
+            try {
+                await migrateRulesSelection();
+            } catch (error) {
+                console.warn(`[${MODULE_ID}] Seleção legada de regras não migrada`, error.message);
+            }
         }
     }
     registerDiagnosticCollector();
@@ -307,9 +340,15 @@ Hooks.once('ready', async () => {
             void (async () => {
                 if (hook === 'createItem') await recognizeNpcBreathing(item);
                 await refreshPassiveSummaryForItem(item);
-            })().catch(error => console.warn(`[${MODULE_ID}] Acúmulos`, error.message));
+            })().catch((error) => console.warn(`[${MODULE_ID}] Acúmulos`, error.message));
         });
-    Hooks.on('createActor', actor => void syncSheetRulesProfile(actor).catch(error => ui.notifications.error(error.message)));
+    Hooks.on(
+        'createActor',
+        (actor) =>
+            void syncSheetRulesProfile(actor).catch((error) =>
+                ui.notifications.error(error.message)
+            )
+    );
     registerCombatManeuverEngine();
     registerRestEngine();
     registerBreathingEngine();
@@ -329,6 +368,8 @@ Hooks.once('ready', async () => {
     registerSpecialWeaponRuntime();
     registerSpecialWeaponAwakeningRuntime();
     registerDualSoulConsequenceRuntime();
+    registerBloodPactCinematicRuntime();
+    registerBladeSoulRuntime();
     // A pele do Actor volta a ser aplicada; o gate visual é a ficha aberta no
     // Foundry 14.367 (se quebrar, este par de hooks é o ponto de rollback).
     Hooks.on('renderActorSheet', tagNightAssassinsSheet);
@@ -360,22 +401,40 @@ Hooks.once('ready', async () => {
     }
     // Sincroniza os atalhos do GM. As macros das fichas vêm do Compêndio.
     if (game.user.isGM) {
-        const primary = [...(game.users ?? [])].filter(user => user.active && user.isGM)
+        const primary = [...(game.users ?? [])]
+            .filter((user) => user.active && user.isGM)
             .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
         if (!primary || primary.id === game.user.id) {
-            const tokenActors = Array.from(game.scenes ?? []).flatMap(scene =>
-                [...(scene.tokens ?? [])].filter(token => !token.actorLink).map(token => token.actor)
+            const tokenActors = Array.from(game.scenes ?? []).flatMap((scene) =>
+                [...(scene.tokens ?? [])]
+                    .filter((token) => !token.actorLink)
+                    .map((token) => token.actor)
             );
             const actors = [...(game.actors ?? []), ...tokenActors];
             for (const actor of actors) {
-                try { await syncSheetRulesProfile(actor); }
-                catch (error) { console.warn(`[${MODULE_ID}] Perfil da ficha não sincronizado`, actor?.id, error.message); }
+                try {
+                    await syncSheetRulesProfile(actor);
+                } catch (error) {
+                    console.warn(
+                        `[${MODULE_ID}] Perfil da ficha não sincronizado`,
+                        actor?.id,
+                        error.message
+                    );
+                }
             }
-            try { await backfillPassiveSummaries([...(game.actors ?? [])].filter(actor => ['npc', 'slayer'].includes(actorKind(actor)))); }
-            catch (error) { console.warn(`[${MODULE_ID}] Resumo de acúmulos não recalculado`, error.message); }
+            try {
+                await backfillPassiveSummaries(
+                    [...(game.actors ?? [])].filter((actor) =>
+                        ['npc', 'slayer'].includes(actorKind(actor))
+                    )
+                );
+            } catch (error) {
+                console.warn(`[${MODULE_ID}] Resumo de acúmulos não recalculado`, error.message);
+            }
             // Sem await: o diálogo de confirmação não pode travar o resto do `ready`.
-            void promptTemplateSyncAfterUpdate()
-                .catch(error => ui.notifications.error(`Atualização de templates falhou: ${error.message}`));
+            void promptTemplateSyncAfterUpdate().catch((error) =>
+                ui.notifications.error(`Atualização de templates falhou: ${error.message}`)
+            );
         }
         void syncCanonicalMacros()
             .then(({ created, updated }) => {
@@ -399,10 +458,19 @@ Hooks.once('ready', async () => {
             rollSpecialWeaponItem,
             openSpecialWeaponAbilities,
             useSpecialWeaponAbility,
+            openYamatoV3Console,
+            executeYamatoV3Ability,
+            getYamatoV3State,
+            openBladeSoulManager,
+            playBladeSoulCinematic,
+            getBladeSoulState,
+            bladeSoulBreathingPdrDiscount,
             openDualSoulCeremony,
             getDualSoulCeremonyState,
             dualSoulCeremonyCompleted,
             isDualSoulWeapon,
+            playBloodPactCinematic,
+            openBloodPactRitualTool,
             openDualSoulAwakeningResistance,
             getDualSoulAwakeningRuntime,
             dualSoulAwakeningPending,

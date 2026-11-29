@@ -15,9 +15,11 @@ import {
     parseDualSoulJson,
 } from './dual-soul-ceremony-core.mjs';
 
+import { MODULE_ID } from './constants.mjs';
 import { hydrateSpecialWeaponItem } from './special-weapon-service.mjs';
 import { resetDualSoulBond } from './dual-soul-reset-service.mjs';
 import { bloodPactPayment } from './blood-pact-core.mjs';
+import { playBloodPactCinematic } from './blood-pact-cinematic-service.mjs';
 
 function normalizeText(value = '') {
     return String(value ?? '')
@@ -268,7 +270,7 @@ async function showCeremonyStage({
 }) {
     return foundry.applications.api.DialogV2.wait({
         classes: ['na-dual-soul-dialog'],
-        window: { title: `Cerimônia de Vínculo — ${number}/3` },
+        window: { title: `Cerimônia de Vínculo ${number}/3` },
         content: `
             <div class="na-csb-automation na-dual-soul-ceremony">
                 <header class="na-dual-soul-hero">
@@ -326,7 +328,7 @@ async function showCeremonyStage({
 async function revealCeremonyResult({ number, title, total, result, detail = '' }) {
     return foundry.applications.api.DialogV2.wait({
         classes: ['na-dual-soul-dialog'],
-        window: { title: `Cerimônia — Resultado ${number}/3` },
+        window: { title: `Cerimônia Resultado ${number}/3` },
         content: `
             <div class="na-csb-automation na-dual-soul-ceremony na-dual-soul-reveal">
                 <span class="na-dual-soul-step">${escapeHtml(title)}</span>
@@ -369,7 +371,7 @@ async function showCompletedCeremony(item, runtime) {
     const choice = await foundry.applications.api.DialogV2.wait({
         classes: ['na-dual-soul-dialog', 'na-dual-soul-completed-dialog'],
         window: {
-            title: `Cerimônia — ${item.name}`,
+            title: `Cerimônia ${item.name}`,
         },
 
         content: `
@@ -409,7 +411,7 @@ async function showCompletedCeremony(item, runtime) {
                 ? [
                       {
                           action: 'reset',
-                          label: 'GM — Resetar vínculo desta arma',
+                          label: 'GM Resetar vínculo desta arma',
                           callback: () => 'reset',
                       },
                   ]
@@ -492,7 +494,7 @@ export async function openDualSoulCeremony(options = {}) {
 
     const confirmed = await foundry.applications.api.DialogV2.confirm({
         window: {
-            title: 'Cerimônia de Vínculo — IRREVERSÍVEL',
+            title: 'Cerimônia de Vínculo IRREVERSÍVEL',
         },
 
         classes: ['na-dual-soul-dialog', 'na-blood-pact-dialog'],
@@ -575,7 +577,7 @@ export async function openDualSoulCeremony(options = {}) {
     const test1 = await ceremonyRoll(
         actor,
         test1Formula,
-        `${item.name} — Cerimônia · Teste 1 · Lado Dominante`
+        `${item.name} Cerimônia · Teste 1 · Lado Dominante`
     );
 
     const dominancePreview = dualSoulDominance(test1.total, {
@@ -607,7 +609,7 @@ export async function openDualSoulCeremony(options = {}) {
     const test2 = await ceremonyRoll(
         actor,
         '3d20',
-        `${item.name} — Cerimônia · Teste 2 · Intensidade do Vínculo`
+        `${item.name} Cerimônia · Teste 2 · Intensidade do Vínculo`
     );
 
     const intensityPreview = dualSoulIntensity(test2.total);
@@ -633,7 +635,7 @@ export async function openDualSoulCeremony(options = {}) {
     const test3 = await ceremonyRoll(
         actor,
         '3d20',
-        `${item.name} — Cerimônia · Teste 3 · Gatilho do Lado Adormecido`
+        `${item.name} Cerimônia · Teste 3 · Gatilho do Lado Adormecido`
     );
 
     const result = buildDualSoulCeremonyResult({
@@ -718,7 +720,7 @@ export async function openDualSoulCeremony(options = {}) {
     const bloodConfirmed = await foundry.applications.api.DialogV2.confirm({
         classes: ['na-dual-soul-dialog', 'na-blood-pact-dialog'],
         window: {
-            title: `Cerimônia — Oferta de Sangue · ${item.name}`,
+            title: `Cerimônia Oferta de Sangue · ${item.name}`,
         },
         content: ceremonyBloodHtml(item, payment, ritual),
         defaultYes: false,
@@ -818,6 +820,23 @@ export async function openDualSoulCeremony(options = {}) {
         }
 
         throw error;
+    }
+
+    try {
+        playBloodPactCinematic(
+            {
+                actorName: actor.name,
+                weaponName: item.name,
+                demonName: result.dominance.dominantName || demonName,
+                pdvBefore: payment.current,
+                pdvAfter: payment.remaining,
+                cost: payment.cost,
+                preview: false,
+            },
+            { broadcast: true }
+        );
+    } catch (error) {
+        console.warn?.(`[${MODULE_ID}] Cinemática do Pacto de Sangue ignorada`, error);
     }
 
     const cd = result.intensity.awakeningCd;

@@ -12,7 +12,28 @@
 import { MODULE_ID } from './constants.mjs';
 import { consumeSlayerActions } from './action-service.mjs';
 import { applyStackingBreathingStatus } from './breath-service.mjs';
+import { resolveSheetAttribute } from './sheet-attributes.mjs';
 import { slayerWeaponRank, weaponProfilesForActor } from './weapon-service.mjs';
+import { escapeHtml } from './blade-soul-core.mjs';
+import {
+    YAMATO_V3_ABILITIES,
+    YAMATO_V3_CAPACITIES,
+    YAMATO_V3_CD,
+    YAMATO_V3_FLAG,
+    YAMATO_V3_POSSESSION_PHASES,
+    YAMATO_V3_PROP_KEY,
+    YAMATO_V3_STAGE_NAMES,
+    evaluateYamatoAbilities,
+    isYamatoWeapon,
+    normalizeCapacity,
+    parseYamatoV3State,
+    tickYamatoStageOnRound,
+    yamatoCisaoPenalty,
+    yamatoKairenDisputeMod,
+    yamatoMaxLinhasLidas,
+    yamatoRankDiceFormula,
+    yamatoStageActivationCheck,
+} from './yamato-v3-core.mjs';
 
 export const SPECIAL_WEAPON_PENDING_FLAG = 'specialWeaponPending';
 export const YAMATO_NAME = "Yamato The Rift-Walker's Legacy";
@@ -277,6 +298,24 @@ async function yamatoDimensionalProfileIndex(item, actor) {
 
 let specialWeaponRuntimeRegistered = false;
 
+function isPrimaryGm() {
+    const primary = globalThis.game?.users
+        ?.filter?.((user) => user.active && user.isGM)
+        ?.sort((a, b) => String(a.id).localeCompare(String(b.id)))?.[0];
+    return Boolean(
+        globalThis.game?.user?.isGM && (!primary || primary.id === globalThis.game.user.id)
+    );
+}
+
+function actorEmbeddedItems(actor) {
+    if (Array.isArray(actor?.items?.contents)) return actor.items.contents;
+    try {
+        return [...(actor?.items ?? [])];
+    } catch {
+        return [];
+    }
+}
+
 export function registerSpecialWeaponRuntime() {
     if (specialWeaponRuntimeRegistered) return;
     specialWeaponRuntimeRegistered = true;
@@ -293,6 +332,27 @@ export function registerSpecialWeaponRuntime() {
             console.warn?.(`[${MODULE_ID}] Falha ao hidratar arma especial`, error)
         );
     });
+
+    Hooks.on('updateCombat', (combat, changes) => {
+        if (!isPrimaryGm() || !Object.hasOwn(changes ?? {}, 'round')) return;
+        const combatId = String(combat?.id ?? '');
+        const round = Number(combat?.round ?? 0);
+        for (const combatant of combat?.combatants ?? []) {
+            for (const item of actorEmbeddedItems(combatant?.actor)) {
+                if (!isYamatoWeapon(item)) continue;
+                const state = getYamatoV3State(item);
+                const ticked = tickYamatoStageOnRound(state, combatId, round);
+                if (!ticked.changed) continue;
+                void saveYamatoV3State(item, ticked.state).then(() => {
+                    if (ticked.expired) {
+                        globalThis.ui?.notifications?.info?.(
+                            `${item.name}: duração da Liberação encerrada retorno automático ao Estágio I.`
+                        );
+                    }
+                });
+            }
+        }
+    });
 }
 
 export async function openSpecialWeaponAbilities(options = {}) {
@@ -305,10 +365,14 @@ export async function openSpecialWeaponAbilities(options = {}) {
         );
 
     const hydration = await hydrateSpecialWeaponItem(item);
-    const canonicalProps = hydration.canonical?.system?.props ?? {};
     const localProps = item.system?.props ?? {};
     const name = String(localProps.arma_nome ?? item.name ?? '');
 
+    if (isYamatoWeapon(item)) {
+        return openYamatoV3Console({ ...options, item, actor });
+    }
+
+    const canonicalProps = hydration.canonical?.system?.props ?? {};
     if (name !== YAMATO_NAME)
         return ui.notifications?.info?.(
             `${name || 'Esta arma'} ainda não possui automação executável. O runtime universal já está preparado.`
@@ -338,11 +402,11 @@ export async function openSpecialWeaponAbilities(options = {}) {
             <hr>
             <p><strong>${forseti.nome || 'Veredito Entre Cortes'}</strong><br>${forseti.efeito || 'Próximo ataque: +2 no acerto e alcance dimensional de 12m.'}</p>
             <p><strong>${orochi.nome || 'Oito Gargantas'}</strong><br>${orochi.efeito || 'Próximo ataque recebe Dano Bônus de Orochi e aplica Sangramento 2.'}</p>
-            <p><strong>${corte.nome || 'Corte do Julgamento'}</strong> — Rank B+<br>${corte.base || 'Ataque dimensional a 12m usando o dano atual da Yamato.'}</p>
+            <p><strong>${corte.nome || 'Corte do Julgamento'}</strong> Rank B+<br>${corte.base || 'Ataque dimensional a 12m usando o dano atual da Yamato.'}</p>
         </div>`;
 
     const selected = await foundry.applications.api.DialogV2.wait({
-        window: { title: 'Yamato — Habilidades' },
+        window: { title: 'Yamato Habilidades' },
         content,
         modal: true,
         rejectClose: false,
@@ -425,6 +489,9 @@ export async function rollSpecialWeaponItem(options = {}) {
         forceActionType: pending.forceActionType || undefined,
         bonus: Number(pending.hitBonus) || 0,
         advantage: pending.advantage === true,
+        criticalThreshold: Number.isFinite(Number(pending.criticalThreshold))
+            ? Number(pending.criticalThreshold)
+            : undefined,
         autoDamage: true,
     });
 
@@ -553,4 +620,604 @@ export async function useSpecialWeaponAbility(options = {}) {
     }
 
     return ui.notifications?.warn?.(`Habilidade desconhecida: ${abilityId}`);
+}
+
+// =============================================================================
+// YAMATO v3.0 (KAIREN) DESBLOQUEIO AUTOMÁTICO E EXECUÇÃO
+// =============================================================================
+
+function turnStampKey() {
+    if (!globalThis.game?.combat?.id) return '';
+    return `${globalThis.game.combat.id}:${globalThis.game.combat.round ?? 0}:${globalThis.game.combat.turn ?? 0}`;
+}
+
+export function getYamatoV3State(item) {
+    if (!item) return parseYamatoV3State(null);
+    const flag =
+        item.getFlag?.(MODULE_ID, YAMATO_V3_FLAG) ?? item.flags?.[MODULE_ID]?.[YAMATO_V3_FLAG];
+    if (flag && typeof flag === 'object') return parseYamatoV3State(flag);
+    const prop = item.system?.props?.[YAMATO_V3_PROP_KEY];
+    if (prop) return parseYamatoV3State(prop);
+    const rawState = normalizeText(item.system?.props?.arma_especial_estado_atual);
+    if (rawState.includes('verdadeir')) return parseYamatoV3State({ stage: 3, pacted: true });
+    if (rawState.includes('primeiro') || rawState.includes('pacto')) {
+        return parseYamatoV3State({ stage: rawState.includes('primeiro') ? 2 : 1, pacted: true });
+    }
+    return parseYamatoV3State(null);
+}
+
+export async function saveYamatoV3State(item, rawState) {
+    const state = parseYamatoV3State(rawState);
+    const serialized = JSON.stringify(state);
+    if (item?.setFlag) {
+        await item.setFlag(MODULE_ID, YAMATO_V3_FLAG, state);
+    }
+    const stageEstado =
+        state.stage === 0
+            ? 'Selada'
+            : state.stage === 1
+              ? 'Pacto Inicial'
+              : state.stage === 2
+                ? 'Primeiro Despertar'
+                : 'Despertar Verdadeiro';
+    const stageForma = YAMATO_V3_STAGE_NAMES[state.stage] ?? YAMATO_V3_STAGE_NAMES[0];
+    if (item?.update) {
+        await item.update(
+            {
+                [`system.props.${YAMATO_V3_PROP_KEY}`]: serialized,
+                'system.props.arma_especial_estado_atual': stageEstado,
+                'system.props.arma_especial_forma_atual': stageForma,
+                'system.props.arma_marcas_demonio': state.cisao,
+            },
+            { naCsbAutomation: true, naSpecialWeapon: true }
+        );
+    }
+    return state;
+}
+
+function actorFdv(actor) {
+    return (
+        Number(resolveSheetAttribute(actor, 'FDV') ?? actor?.system?.props?.fdv_display ?? 0) || 0
+    );
+}
+
+function fdvBonusTerm(fdv) {
+    return fdv >= 0 ? `+ ${fdv}` : `- ${Math.abs(fdv)}`;
+}
+
+async function rollD20Formula(formula, flavor, actor) {
+    const rollInstance =
+        typeof globalThis.Roll?.create === 'function'
+            ? globalThis.Roll.create(formula)
+            : new globalThis.Roll(formula);
+    const roll = await rollInstance.evaluate();
+    await roll.toMessage?.({
+        flavor,
+        speaker: globalThis.ChatMessage?.getSpeaker?.({ actor }),
+    });
+    return roll;
+}
+
+function currentCombatStamp(state) {
+    const combatId = String(globalThis.game?.combat?.id ?? '');
+    if (!combatId || state.combat.combatId === combatId) return state;
+    return {
+        ...state,
+        zanshinGuard: false,
+        justFrameWindow: false,
+        reflexoArmed: false,
+        estrelaPrepared: false,
+        shoshinBlades: 0,
+        combat: {
+            ...parseYamatoV3State(null).combat,
+            combatId,
+        },
+    };
+}
+
+export async function executeYamatoV3Ability({
+    item,
+    actor,
+    abilityId,
+    targetName = '',
+    extra = {},
+} = {}) {
+    if (!item || !actor) return { ok: false, reason: 'Item ou Actor inválido para a Yamato v3.0.' };
+    if (!actor.isOwner && !globalThis.game?.user?.isGM) {
+        return { ok: false, reason: 'Você não tem permissão para agir com esta ficha.' };
+    }
+
+    const rank = slayerWeaponRank(actor.system?.props ?? {}) || 'D';
+    let state = currentCombatStamp(getYamatoV3State(item));
+    const turnKey = turnStampKey();
+    const fdv = actorFdv(actor);
+
+    // Ações de controle de Estágio e Meta-Pacto
+    if (abilityId === 'yamato.v3.stage') {
+        const targetStage = Math.min(3, Math.max(0, Math.trunc(Number(extra.stage) || 0)));
+        if (targetStage === 0) {
+            state = { ...state, stage: 0, stageRoundsLeft: 0 };
+            return { ok: true, state: await saveYamatoV3State(item, state) };
+        }
+        if (targetStage === 1) {
+            state = { ...state, stage: 1, pacted: true, stageRoundsLeft: 0 };
+            return { ok: true, state: await saveYamatoV3State(item, state) };
+        }
+        const combatId = String(globalThis.game?.combat?.id ?? '');
+        const check = yamatoStageActivationCheck(state, targetStage, rank, combatId);
+        if (!check.ok) {
+            globalThis.ui?.notifications?.warn?.(check.reason);
+            return check;
+        }
+        if (targetStage === 3) {
+            const action = await consumeSlayerActions(actor, ['completa'], { update: false });
+            if (!action.ok && globalThis.game?.combat?.started) {
+                globalThis.ui?.notifications?.warn?.(action.reason);
+                return action;
+            }
+            if (action.ok && Object.keys(action.patch ?? {}).length > 0 && actor.update) {
+                await actor.update(action.patch, { naCsbAutomation: true, naSpecialWeapon: true });
+            }
+        } else if (targetStage === 2) {
+            const action = await consumeSlayerActions(actor, ['especial'], { update: false });
+            if (!action.ok && globalThis.game?.combat?.started) {
+                globalThis.ui?.notifications?.warn?.(action.reason);
+                return action;
+            }
+            if (action.ok && Object.keys(action.patch ?? {}).length > 0 && actor.update) {
+                await actor.update(action.patch, { naCsbAutomation: true, naSpecialWeapon: true });
+            }
+        }
+
+        state = {
+            ...state,
+            stage: targetStage,
+            pacted: true,
+            stageRoundsLeft: check.rounds,
+            lastTickKey: `${combatId}:${globalThis.game?.combat?.round ?? 0}`,
+            combat: {
+                ...state.combat,
+                combatId,
+                dtUsed: state.combat.dtUsed || targetStage === 2,
+                sdtUsed: state.combat.sdtUsed || targetStage === 3,
+            },
+        };
+        await saveYamatoV3State(item, state);
+        await globalThis.ChatMessage?.create?.({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation na-dual-soul-chat"><h3>${escapeHtml(item.name)} ${escapeHtml(YAMATO_V3_STAGE_NAMES[targetStage])}</h3><p>Capacidade <strong>${escapeHtml(state.capacity)}</strong> · Duração: <strong>${check.rounds} rodadas</strong> (0 PDR).</p></div>`,
+        });
+        return { ok: true, state };
+    }
+
+    if (abilityId === 'yamato.v3.ruptura') {
+        const grau = Math.min(3, Math.max(1, Math.trunc(Number(extra.grau) || 1)));
+        if (state.combat.combatId && state.combat.rupturaUsed) {
+            const reason = 'Ruptura Temporária já foi tentada neste combate (1/combate).';
+            globalThis.ui?.notifications?.warn?.(reason);
+            return { ok: false, reason };
+        }
+        const roll = await rollD20Formula(
+            `1d20 ${fdvBonusTerm(fdv)}`,
+            `<strong>Yamato Ruptura Temporária (Grau ${grau} vs CD ${YAMATO_V3_CD})</strong>`,
+            actor
+        );
+        const total = Number(roll?.total ?? 0);
+        const success = total >= YAMATO_V3_CD;
+        const cisaoGain = success ? 0 : grau === 3 ? 2 : 1;
+        state = {
+            ...state,
+            cisao: state.cisao + cisaoGain,
+            combat: { ...state.combat, rupturaUsed: true },
+        };
+        await saveYamatoV3State(item, state);
+        await globalThis.ChatMessage?.create?.({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation na-dual-soul-chat"><h3>Ruptura Temporária Grau ${grau}</h3><p>Resultado: <strong>${total}</strong> vs CD <strong>${YAMATO_V3_CD}</strong> → <strong>${success ? 'SUCESSO' : `FALHA (+${cisaoGain} Cisão, sem Possessão automática)`}</strong>.</p></div>`,
+        });
+        return { ok: true, success, total, state };
+    }
+
+    if (abilityId === 'yamato.v3.disputa') {
+        const alliesCount = Math.min(3, Math.max(0, Math.trunc(Number(extra.allies) || 0)));
+        const allyBonus = alliesCount * 2;
+        const penalty = yamatoCisaoPenalty(state.cisao);
+        const kairenMod = yamatoKairenDisputeMod(rank);
+        const bearerRoll = await rollD20Formula(
+            `1d20 ${fdvBonusTerm(fdv + penalty + allyBonus)}`,
+            `<strong>Disputa de Vontades ${escapeHtml(actor.name)}</strong>`,
+            actor
+        );
+        const kairenRoll = await rollD20Formula(
+            `1d20 ${fdvBonusTerm(kairenMod)}`,
+            `<strong>Disputa de Vontades Kairen (Rank ${rank})</strong>`,
+            actor
+        );
+        const bearerTotal = Number(bearerRoll?.total ?? 0);
+        const kairenTotal = Number(kairenRoll?.total ?? 0);
+        const winner = bearerTotal >= kairenTotal ? 'portador' : 'kairen';
+        if (winner === 'kairen') {
+            state = {
+                ...state,
+                possessionPhase: Math.min(3, state.possessionPhase + 1),
+            };
+            await saveYamatoV3State(item, state);
+        }
+        await globalThis.ChatMessage?.create?.({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation na-dual-soul-chat"><h3>Disputa de Vontades Kairen</h3><p>${escapeHtml(actor.name)}: <strong>${bearerTotal}</strong> (FDV ${fdv}, Cisão ${penalty}, Aliados +${allyBonus}) vs Kairen: <strong>${kairenTotal}</strong> (+${kairenMod})</p><p><strong>${winner === 'portador' ? 'Portador manteve controle (empate favorece o portador).' : `Kairen venceu Fase de Possessão: ${YAMATO_V3_POSSESSION_PHASES[state.possessionPhase].label}.`}</strong></p></div>`,
+        });
+        return { ok: true, winner, bearerTotal, kairenTotal, state };
+    }
+
+    // Habilidades da tabela YAMATO_V3_ABILITIES
+    const list = evaluateYamatoAbilities(state, rank, turnKey);
+    const entry = list.find((a) => a.id === abilityId);
+    if (!entry) return { ok: false, reason: `Habilidade Yamato desconhecida: ${abilityId}` };
+    if (!entry.unlocked || !entry.canActivate) {
+        const reason = entry.lockReason || `${entry.name} não está disponível agora.`;
+        globalThis.ui?.notifications?.warn?.(reason);
+        return { ok: false, reason };
+    }
+
+    if (abilityId === 'postura_iai') {
+        const nextIai = !state.iaiActive;
+        state = { ...state, iaiActive: nextIai };
+        await saveYamatoV3State(item, state);
+        if (nextIai) {
+            const pending = newPending(item, {
+                source: 'yamato.v3.postura_iai',
+                label: 'Postura Iai',
+                advantage: true,
+                criticalThreshold: 16,
+            });
+            await storePending(actor, pending);
+        } else {
+            await clearSpecialWeaponPending(actor);
+        }
+        globalThis.ui?.notifications?.info?.(
+            nextIai
+                ? 'Postura Iai ativada: próximo ataque físico com Vantagem e Crítico 16 Natural.'
+                : 'Postura Iai encerrada.'
+        );
+        return { ok: true, state };
+    }
+
+    if (abilityId === 'kireme') {
+        await globalThis.ChatMessage?.create?.({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation na-dual-soul-chat"><h3>Kireme Leitura da Costura</h3><p>${escapeHtml(actor.name)} pronuncia <em>“Kairen”</em> e lê as costuras observáveis da cena${targetName ? ` em <strong>${escapeHtml(targetName)}</strong>` : ''}.</p></div>`,
+        });
+        return { ok: true, state };
+    }
+
+    if (abilityId === 'linha_lida') {
+        const label = String(targetName || 'Alvo marcado').trim();
+        const limit = yamatoMaxLinhasLidas(state.stage);
+        const existing = state.linhalidas.filter((v) => v !== label);
+        const updated = [...existing, label].slice(-Math.max(1, limit));
+        state = { ...state, linhalidas: updated };
+        await saveYamatoV3State(item, state);
+        return { ok: true, state };
+    }
+
+    if (abilityId === 'a_linha_esta_aqui') {
+        state = { ...state, cisao: state.cisao + 1 };
+        await saveYamatoV3State(item, state);
+        await globalThis.ChatMessage?.create?.({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation na-dual-soul-chat"><h3>A Linha Está Aqui</h3><p>+1 Cisão (total: <strong>${state.cisao}</strong>). Refaça o teste de ataque completo contra Linha Lida.</p></div>`,
+        });
+        return { ok: true, state };
+    }
+
+    if (abilityId === 'shoshin_invocar') {
+        state = {
+            ...state,
+            shoshinBlades: 3,
+            combat: { ...state.combat, shoshinUsed: true },
+        };
+        await saveYamatoV3State(item, state);
+        await globalThis.ChatMessage?.create?.({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation na-dual-soul-chat"><h3>Shoshin: Lâminas Convocadas</h3><p>3 lâminas espectrais orbitam ${escapeHtml(actor.name)} até o fim da Liberação.</p></div>`,
+        });
+        return { ok: true, state };
+    }
+
+    if (abilityId === 'guarda_zanshin') {
+        state = { ...state, zanshinGuard: true };
+        await saveYamatoV3State(item, state);
+        return { ok: true, state };
+    }
+
+    if (abilityId === 'mushin') {
+        const pending = newPending(item, {
+            source: 'yamato.v3.mushin',
+            label: 'Mushin: Corte de Espírito',
+            hitBonus: 2,
+            advantage: state.iaiActive,
+            criticalThreshold: state.iaiActive ? 16 : undefined,
+        });
+        await storePending(actor, pending);
+        return { ok: true, pending, state };
+    }
+
+    if (abilityId === 'reflexo_cisao') {
+        const dice = yamatoRankDiceFormula(rank, 1);
+        const pending = newPending(item, {
+            source: 'yamato.v3.reflexo_cisao',
+            label: 'Reflexo da Cisão',
+            extraDamageDice: dice,
+            advantage: state.iaiActive,
+            criticalThreshold: state.iaiActive ? 16 : undefined,
+        });
+        state = {
+            ...state,
+            reflexoArmed: true,
+            combat: { ...state.combat, reflexoUsed: true },
+        };
+        await storePending(actor, pending);
+        await saveYamatoV3State(item, state);
+        return { ok: true, pending, state };
+    }
+
+    if (abilityId === 'hakai_estrela_preparar') {
+        state = {
+            ...state,
+            estrelaPrepared: true,
+            combat: { ...state.combat, estrelaRuinaUsed: true },
+        };
+        await saveYamatoV3State(item, state);
+        await globalThis.ChatMessage?.create?.({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation na-dual-soul-chat"><h3>Hakai: Estrela da Ruína (Preparada)</h3><p>Concentração mantida pronta para liberação como Ação Completa no próximo turno próprio.</p></div>`,
+        });
+        return { ok: true, state };
+    }
+
+    if (entry.kind === 'demon') {
+        const attackTotal =
+            entry.attackType === 'fixed10'
+                ? 10 + fdv
+                : Number(
+                      (
+                          await rollD20Formula(
+                              `1d20 ${fdvBonusTerm(fdv)}`,
+                              `<strong>${escapeHtml(entry.name)} Acerto</strong>`,
+                              actor
+                          )
+                      )?.total ?? 0
+                  );
+
+        const rankDice =
+            entry.attackType === 'fixed10'
+                ? ''
+                : yamatoRankDiceFormula(rank, entry.damageMultiplier ?? 1);
+        const extraFlat = abilityId === 'hakai_orbe' ? 2 : 0;
+        const dmgFormula = rankDice
+            ? `${fdv}${extraFlat ? ` + ${extraFlat}` : ''} + ${rankDice}`
+            : `${fdv}`;
+        const dmgRollInstance =
+            typeof globalThis.Roll?.create === 'function'
+                ? globalThis.Roll.create(dmgFormula)
+                : new globalThis.Roll(dmgFormula);
+        const dmgRoll = await dmgRollInstance.evaluate();
+        await dmgRoll.toMessage?.({
+            flavor: `<strong>${escapeHtml(entry.name)} Dano (${escapeHtml(dmgFormula)} Cortante sobrenatural${entry.ignoresRd ? `, ignora ${entry.ignoresRd} RD` : ''})</strong>`,
+            speaker: globalThis.ChatMessage?.getSpeaker?.({ actor }),
+        });
+
+        const nextCombat = { ...state.combat };
+        if (entry.limitKey) nextCombat[entry.limitKey] = true;
+        if (abilityId === 'hakai_estrela_liberar') nextCombat.estrelaTurnKey = turnKey;
+        const nextBlades =
+            abilityId === 'shoshin_disparar'
+                ? Math.max(0, state.shoshinBlades - 1)
+                : state.shoshinBlades;
+        state = {
+            ...state,
+            shoshinBlades: nextBlades,
+            estrelaPrepared: abilityId === 'hakai_estrela_liberar' ? false : state.estrelaPrepared,
+            cisao: state.cisao + (entry.cisaoCost ?? 0),
+            combat: nextCombat,
+        };
+        await saveYamatoV3State(item, state);
+        return {
+            ok: true,
+            attackTotal,
+            damageTotal: Number(dmgRoll?.total ?? 0),
+            damageFormula: dmgFormula,
+            state,
+        };
+    }
+
+    if (entry.kind === 'physical') {
+        const existingPending = specialWeaponPendingForAttack(actor, item);
+        const profileIndex = entry.dimensional
+            ? await yamatoDimensionalProfileIndex(item, actor)
+            : -1;
+        const useIai = state.iaiActive && entry.id !== 'zanshin';
+        const hitBonus =
+            (Number(existingPending?.hitBonus) || 0) +
+            (Number(entry.hitBonus) || 0) +
+            (entry.id === 'corte_julgamento' && state.justFrameWindow ? 1 : 0);
+
+        const pending = newPending(item, {
+            source: `yamato.v3.${entry.id}`,
+            label: entry.name,
+            hitBonus,
+            advantage: useIai || existingPending?.advantage === true,
+            criticalThreshold: useIai ? 16 : existingPending?.criticalThreshold,
+            extraDamageDice: existingPending?.extraDamageDice ?? '',
+            requiredWeaponProfileIndex: profileIndex >= 0 ? profileIndex : undefined,
+            forceActionType: entry.actionType || 'ataque',
+        });
+
+        const nextCombat = { ...state.combat };
+        if (entry.limitKey) nextCombat[entry.limitKey] = true;
+        if (entry.id === 'corte_do_mundo') nextCombat.corteMundoTurnKey = turnKey;
+        state = {
+            ...state,
+            iaiActive: entry.id === 'rapid_slash' ? false : state.iaiActive,
+            cisao: state.cisao + (entry.cisaoCost ?? 0),
+            combat: nextCombat,
+        };
+        await storePending(actor, pending);
+        await saveYamatoV3State(item, state);
+        const rollResult = await rollSpecialWeaponItem({ item, actor });
+        return { ok: true, state, rollResult };
+    }
+
+    return { ok: false, reason: `Tipo de habilidade não suportado: ${entry.id}` };
+}
+
+function yamatoV3DialogHtml(item, actor, state, rank) {
+    const evaluated = evaluateYamatoAbilities(state, rank, turnStampKey());
+    const stageName = YAMATO_V3_STAGE_NAMES[state.stage] ?? YAMATO_V3_STAGE_NAMES[0];
+    const capInfo = YAMATO_V3_CAPACITIES[normalizeCapacity(state.capacity)];
+    const capOptions = Object.values(YAMATO_V3_CAPACITIES)
+        .map(
+            (cap) =>
+                `<option value="${cap.key}"${cap.key === state.capacity ? ' selected' : ''}>${escapeHtml(cap.label)} · ${escapeHtml(cap.fragment)}</option>`
+        )
+        .join('');
+
+    const abilityCards = evaluated
+        .map((ability) => {
+            const stateClass = ability.unlocked
+                ? ability.canActivate
+                    ? 'is-ready'
+                    : 'is-spent'
+                : 'is-locked';
+            const badge = ability.stage === 0 ? 'Física' : `Estágio ${ability.stage}`;
+            const rankBadge = ability.minRank ? `Rank ${ability.minRank}+` : 'Livre';
+            const button =
+                ability.kind === 'passive'
+                    ? `<span class="na-yamato-passive-tag">Passiva automática</span>`
+                    : `<button type="button" class="na-yamato-use-btn" data-na-yamato-use="${escapeHtml(ability.id)}"${ability.canActivate ? '' : ' disabled'}>${ability.id === 'postura_iai' && state.iaiActive ? 'Desativar Iai' : 'Usar'}</button>`;
+            return `
+                <div class="na-yamato-card ${stateClass}">
+                    <div class="na-yamato-card-head">
+                        <strong>${escapeHtml(ability.name)}</strong>
+                        <span>${badge} · ${rankBadge}</span>
+                    </div>
+                    <p>${escapeHtml(ability.summary)}</p>
+                    <div class="na-yamato-card-foot">
+                        <small>${escapeHtml(ability.action)}${ability.lockReason ? ` ${escapeHtml(ability.lockReason)}` : ''}</small>
+                        ${button}
+                    </div>
+                </div>
+            `;
+        })
+        .join('');
+
+    return `
+        <div class="na-csb-automation na-dual-soul-panel na-yamato-console">
+            <header class="na-blood-ritual-header">
+                <div class="na-blood-ritual-title-group">
+                    <span class="na-dual-soul-kicker">Kairen · Cânone v3.0 · Dano travado 7 + FDV + ${escapeHtml(yamatoRankDiceFormula(rank))}</span>
+                    <h2>${escapeHtml(item.name)}</h2>
+                </div>
+                <p class="na-blood-ritual-subtitle">${escapeHtml(actor.name)} · Rank <strong>${escapeHtml(rank || 'D')}</strong> · <strong>${escapeHtml(stageName)}</strong>${state.stageRoundsLeft ? ` (${state.stageRoundsLeft} rod. restantes)` : ''}</p>
+            </header>
+
+            <div class="na-yamato-status-bar">
+                <label class="na-yamato-cap-field">
+                    <span>Capacidade</span>
+                    <select data-na-yamato-capacity>${capOptions}</select>
+                </label>
+                <div class="na-yamato-stat"><span>Cisão</span><strong>${state.cisao}</strong></div>
+                <div class="na-yamato-stat"><span>Possessão</span><strong>${escapeHtml(YAMATO_V3_POSSESSION_PHASES[state.possessionPhase].label)}</strong></div>
+                <div class="na-yamato-stat"><span>Shoshin</span><strong>${state.shoshinBlades}/3</strong></div>
+                <div class="na-yamato-stat"><span>Linhas Lidas</span><strong>${state.linhalidas.length}/${Math.max(1, state.stage >= 3 ? 3 : 1)}</strong></div>
+            </div>
+
+            <div class="na-yamato-stage-controls">
+                <button type="button" class="na-yamato-stage-btn${state.stage === 1 ? ' is-active' : ''}" data-na-yamato-stage="1">Estágio I · Kairen</button>
+                <button type="button" class="na-yamato-stage-btn${state.stage === 2 ? ' is-active' : ''}" data-na-yamato-stage="2">Estágio II · Devil Trigger (${capInfo.stage2Rounds} rod.)</button>
+                <button type="button" class="na-yamato-stage-btn${state.stage === 3 ? ' is-active' : ''}" data-na-yamato-stage="3">Estágio III · Sin Devil Trigger (${capInfo.stage3Rounds} rod.)</button>
+                <button type="button" class="na-yamato-stage-btn is-dispute" data-na-yamato-disputa>Disputa de Vontades</button>
+                <button type="button" class="na-yamato-stage-btn is-ruptura" data-na-yamato-ruptura="1">Ruptura (CD 15)</button>
+            </div>
+
+            <div class="na-yamato-grid">${abilityCards}</div>
+        </div>
+    `;
+}
+
+export async function openYamatoV3Console(options = {}) {
+    const item = await resolveSpecialItem(options);
+    if (!item) return ui.notifications?.warn?.('Yamato não encontrada.');
+    const actor = await resolveBearer(item, options);
+    if (!actor) return ui.notifications?.warn?.('A Yamato precisa estar vinculada a um Actor.');
+
+    const rank = slayerWeaponRank(actor.system?.props ?? {}) || 'D';
+    let state = getYamatoV3State(item);
+    let pendingAction = null;
+
+    const result = await foundry.applications.api.DialogV2.wait({
+        classes: ['na-dual-soul-dialog', 'na-yamato-window'],
+        position: { width: 880 },
+        window: { title: `${item.name} Kairen v3.0` },
+        content: yamatoV3DialogHtml(item, actor, state, rank),
+        modal: true,
+        rejectClose: false,
+        render: (_event, dialog) => {
+            const root = dialog?.element;
+            if (!root) return;
+
+            root.querySelector?.('[data-na-yamato-capacity]')?.addEventListener?.(
+                'change',
+                async (ev) => {
+                    state = {
+                        ...getYamatoV3State(item),
+                        capacity: normalizeCapacity(ev.target.value),
+                    };
+                    await saveYamatoV3State(item, state);
+                    globalThis.ui?.notifications?.info?.(
+                        `Capacidade da Yamato ajustada para ${state.capacity}.`
+                    );
+                }
+            );
+
+            for (const btn of root.querySelectorAll?.('[data-na-yamato-stage]') ?? []) {
+                btn.addEventListener?.('click', () => {
+                    pendingAction = {
+                        abilityId: 'yamato.v3.stage',
+                        extra: { stage: Number(btn.dataset.naYamatoStage) },
+                    };
+                    dialog.close?.();
+                });
+            }
+
+            root.querySelector?.('[data-na-yamato-disputa]')?.addEventListener?.('click', () => {
+                pendingAction = { abilityId: 'yamato.v3.disputa', extra: { allies: 0 } };
+                dialog.close?.();
+            });
+
+            root.querySelector?.('[data-na-yamato-ruptura]')?.addEventListener?.('click', () => {
+                pendingAction = { abilityId: 'yamato.v3.ruptura', extra: { grau: 1 } };
+                dialog.close?.();
+            });
+
+            for (const btn of root.querySelectorAll?.('[data-na-yamato-use]') ?? []) {
+                btn.addEventListener?.('click', () => {
+                    pendingAction = { abilityId: btn.dataset.naYamatoUse };
+                    dialog.close?.();
+                });
+            }
+        },
+        buttons: [{ action: 'close', label: 'Fechar', default: true, callback: () => null }],
+    });
+
+    if (pendingAction) {
+        return executeYamatoV3Ability({
+            item,
+            actor,
+            abilityId: pendingAction.abilityId,
+            extra: pendingAction.extra ?? {},
+        });
+    }
+    return result;
 }

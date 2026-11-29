@@ -108,6 +108,7 @@ import {
 import { canonicalBreathing, isMigrated, resolveForm } from './breathing-contract.mjs';
 import { activeCombatBuffs, BUFFS_FLAG } from './breathing-buffs.mjs';
 import { runCanonicalBreathingForm } from './breathing-pipeline.mjs';
+import { bladeSoulBreathingPdrDiscount } from './blade-soul-core.mjs';
 import { secondaryBreathingForActor, secondaryBreathingUse } from './slayer/dual-breathing-service.mjs';
 import { canManageDualBreathingPosture, openDualBreathingComposite, openDualBreathingPosture, planPostureTechniqueUse } from './slayer/dual-breathing-posture.mjs';
 import { ruleVariant } from './rules-profile.mjs';
@@ -1681,6 +1682,7 @@ function buildCanonicalRuntime(actor, props, secondary, recheckSecondary, getPos
         },
         getPdrSurcharge: () =>
             getDamageStatusEffects(actor.system?.props ?? props).pdrSurcharge ?? 0,
+        getPdrDiscount: () => bladeSoulBreathingPdrDiscount(actor),
         postUsage: ({ actor: user, form, level, custo, pdv, dados, displayName }) => {
             const estilo = form.estilo ? `[${form.estilo}º Estilo] ` : '';
             const texto = dados?.texto
@@ -1997,6 +1999,10 @@ async function executeBreathForm(actor, item, form, secondary, getUse, handlesPo
         ui.notifications?.info?.(
             `Fadiga Espiritual: +${statusEffects.pdrSurcharge} PDR (custo total: ${custoFinal}).`
         );
+    }
+    const bladeSoulDiscount = custoFinal > 0 ? bladeSoulBreathingPdrDiscount(actor) : 0;
+    if (bladeSoulDiscount > 0) {
+        custoFinal = Math.max(0, custoFinal - bladeSoulDiscount);
     }
 
     if (custoFinal > pdrAvailable) {

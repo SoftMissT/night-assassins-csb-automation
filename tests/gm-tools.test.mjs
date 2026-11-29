@@ -40,7 +40,7 @@ describe('gm-tools: registro', () => {
         for (const key of [
             'rest', 'status', 'actions', 'resistances', 'life-death', 'recovery', 'advanced-states',
             'interlude', 'oni-regen', 'attribute-snapshot',
-            'ceremony', 'resistance-awakening', 'consequence', 'awaken',
+            'ceremony', 'blood-pact-ritual', 'blade-soul', 'resistance-awakening', 'consequence', 'awaken',
             'diagnostic', 'repair-weapons', 'repair-breathings', 'duplicate-weapons', 'create-item',
             'create-generic-item', 'create-special-weapon', 'rules-table',
         ])

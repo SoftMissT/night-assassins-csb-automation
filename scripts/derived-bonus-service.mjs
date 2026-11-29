@@ -9,6 +9,7 @@ import { metalForgeBonuses } from './metal-forge-passive.mjs';
 import { soundPassiveBonuses } from './sound-passive-service.mjs';
 import { windCurrentBonuses } from './wind-current-passive.mjs';
 import { effectiveRulesAbility, isHomebrewExtra, ruleVariant, vanillaDerivedBonuses } from './rules-profile.mjs';
+import { bladeSoulDerivedBonuses } from './blade-soul-core.mjs';
 
 export const DERIVED_BONUS_CHANNELS = Object.freeze([
     'acerto',
@@ -242,6 +243,11 @@ export function resolveSlayerDerivedBonuses(props = {}, context = {}) {
     };
     for (const [channel, value] of Object.entries(metalValues)) {
         add({ channel, value, label: 'Metal / Cor', origin: 'Metal' });
+    }
+    if (metalVariant !== 'vanilla') {
+        for (const source of bladeSoulDerivedBonuses(props, { metalVariant })) {
+            add(source);
+        }
     }
     for (const source of vanillaDerivedBonuses(props, {
         ...context, ruleVariants: { habilidades: abilityVariant, metal: metalVariant, origens: context.rulesProfile ?? ruleVariant('origens') },

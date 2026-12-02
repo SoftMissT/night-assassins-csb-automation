@@ -34,6 +34,16 @@ describe('action-service', () => {
                 ...props,
             },
         });
+    it('extrai o estado JSON original mesmo quando está envolvido por markup', () => {
+        assert.deepEqual(
+            parseActionState('<{"turn":{"ataque":1},"round":{"reacao":1}}>'),
+            {
+                version: 1,
+                turn: { movimento: 0, ataque: 1, especial: 0 },
+                round: { unica: 0, reacao: 1 },
+            }
+        );
+    });
     it('cataloga todos os tipos de ação oficiais', () => {
         assert.deepEqual(
             TIPOS_ACAO.map(({ key }) => key),

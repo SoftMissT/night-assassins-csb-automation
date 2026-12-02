@@ -13,15 +13,21 @@ describe('chat de dano', () => {
 
     it('nomes da habilidade, componentes, alvos e motivos são texto no chat', () => {
         const flavor = buildDamageFlavor({
-            nome: '<img src=x onerror=alert(1)>', critical: false, pdrGasto: 0,
-            reasons: ['<svg onload=alert(1)>'],
-            components: [{ label: '<script>alert(1)</script>', types: ['cortante'], subtotal: 7 }],
+            nome: '<IMG src=x onerror=alert(1)>', critical: false, pdrGasto: 0,
+            reasons: ['<SvG onload=alert(1)>'],
+            components: [{ label: '<ScRiPt>alert(1)</sCrIpT >', types: ['cortante'], subtotal: 7 }],
             finalDamage: 7,
-            appliedTargets: [{ name: '<b>Alvo</b>', amount: 7, wound: 0 }],
+            appliedTargets: [{ name: '<B >Alvo</b >', amount: 7, wound: 0 }],
         });
-        assert.doesNotMatch(flavor, /<(?:img|svg|script|b)[ >]/u);
-        for (const text of ['&lt;img', '&lt;svg', '&lt;script&gt;', '&lt;b&gt;Alvo&lt;/b&gt;'])
-            assert.ok(flavor.includes(text), `texto preservado: ${text}`);
+        for (const [raw, escaped] of [
+            ['<IMG src=x onerror=alert(1)>', '&lt;IMG src=x onerror=alert(1)&gt;'],
+            ['<SvG onload=alert(1)>', '&lt;SvG onload=alert(1)&gt;'],
+            ['<ScRiPt>alert(1)</sCrIpT >', '&lt;ScRiPt&gt;alert(1)&lt;/sCrIpT &gt;'],
+            ['<B >Alvo</b >', '&lt;B &gt;Alvo&lt;/b &gt;'],
+        ]) {
+            assert.ok(!flavor.includes(raw), `tag sem escape: ${raw}`);
+            assert.ok(flavor.includes(escaped), `texto preservado: ${escaped}`);
+        }
     });
 
     it('critério crítico sobrepõe o resultado com banner grande', () => {

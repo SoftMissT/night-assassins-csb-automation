@@ -95,6 +95,12 @@ test('Vida e Morte normaliza estado persistido pelo CSB', () => {
     assert.equal(state.fallsThisCombat, 2);
 });
 
+test('Vida e Morte preserva JSON entre delimitadores angulares', () => {
+    const state = parseLifeDeathState('<{"dying":true,"deathMarks":2}>');
+    assert.equal(state.dying, true);
+    assert.equal(state.deathMarks, 2);
+});
+
 test('Vida e Morte calcula PDV pelas parcelas numéricas canônicas', () => {
     assert.equal(
         slayerCurrentPdv({

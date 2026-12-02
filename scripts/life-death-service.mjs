@@ -45,7 +45,7 @@ export function parseLifeDeathState(raw) {
         let value = raw;
         if (typeof value === 'string') {
             value = value
-                .replace(/<[^>]*>/g, '')
+                .replace(/[<>]/g, '')
                 .replaceAll('&quot;', '"')
                 .replaceAll('&amp;', '&')
                 .trim();

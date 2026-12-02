@@ -4647,35 +4647,64 @@
 .na-blade-video-btn:hover {
     filter: brightness(1.14);
 }
+.na-yamato-window {
+    max-block-size: calc(100dvh - 1rem);
+}
+.na-yamato-window :is(.window-content, .dialog-form) {
+    flex: 1;
+    min-block-size: 0;
+    overflow: hidden;
+}
+.na-yamato-window .dialog-content {
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+}
+.na-yamato-window .form-footer {
+    flex: none;
+}
 .na-dual-soul-panel.na-yamato-console {
     min-width: 0;
     width: 100%;
     box-sizing: border-box;
     display: grid;
-    gap: 12px;
+    gap: 1.1rem;
     font-family: 'Rajdhani', sans-serif;
+    container: na-yamato / inline-size;
 }
 .na-yamato-status-bar {
     display: grid;
-    grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: 0.65rem;
     align-items: stretch;
 }
 .na-yamato-cap-field,
 .na-yamato-stat {
     display: grid;
+    min-inline-size: 0;
     gap: 3px;
-    padding: 7px 10px;
+    padding: 0.65rem 0.8rem;
     border: 1px solid rgba(215, 184, 106, 0.22);
     border-radius: 4px;
     background: #0e0d14;
+    overflow-wrap: anywhere;
+}
+.na-yamato-cap-field {
+    grid-column: 1 / -1;
+}
+@container na-yamato (min-width: 45rem) {
+    .na-yamato-status-bar {
+        grid-template-columns: minmax(13rem, 1.6fr) repeat(4, minmax(0, 1fr));
+    }
+
+    .na-yamato-cap-field {
+        grid-column: auto;
+    }
 }
 .na-yamato-cap-field > span,
 .na-yamato-stat > span {
-    font-size: 10px;
+    font-size: 0.82rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: #b5ac9e;
 }
 .na-yamato-stat > strong {
@@ -4684,27 +4713,28 @@
     color: #f5efe2;
 }
 .na-yamato-cap-field select {
-    height: 28px;
+    min-inline-size: 0;
+    inline-size: 100%;
+    min-block-size: 2.35rem;
     border: 1px solid rgba(215, 184, 106, 0.28);
     border-radius: 3px;
     background: #14121c;
     color: #f2ead9;
-    font: 600 13px/1.2 'Rajdhani', sans-serif;
+    font: 600 1rem/1.25 'Rajdhani', sans-serif;
 }
 .na-yamato-stage-controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
+    gap: 0.65rem;
 }
 .na-yamato-stage-btn {
-    padding: 6px 11px;
+    min-block-size: 2.35rem;
+    padding: 0.5rem 0.8rem;
     border: 1px solid rgba(215, 184, 106, 0.34);
     border-radius: 4px;
     background: #15141e;
     color: #e4dac8;
-    font: 700 12px/1.2 'Rajdhani', sans-serif;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font: 700 0.95rem/1.25 'Rajdhani', sans-serif;
     cursor: pointer;
 }
 .na-yamato-stage-btn.is-active {
@@ -4719,19 +4749,23 @@
 }
 .na-yamato-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    max-height: 430px;
-    overflow-y: auto;
-    padding-right: 4px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+}
+@container na-yamato (min-width: 36rem) {
+    .na-yamato-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 .na-yamato-card {
     display: grid;
-    gap: 6px;
-    padding: 9px 11px;
+    min-inline-size: 0;
+    gap: 0.6rem;
+    padding: 0.85rem 1rem;
     border: 1px solid rgba(215, 184, 106, 0.22);
     border-radius: 4px;
     background: #111018;
+    overflow-wrap: anywhere;
 }
 .na-yamato-card.is-ready {
     border-color: rgba(79, 214, 232, 0.42);
@@ -4743,44 +4777,45 @@
 }
 .na-yamato-card-head {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
     gap: 8px;
 }
 .na-yamato-card-head strong {
-    font-size: 14px;
+    font-size: 1.1rem;
     color: #f5efe2;
 }
 .na-yamato-card-head span {
-    font-size: 11px;
+    font-size: 0.85rem;
     font-weight: 700;
     color: #d7b86a;
-    white-space: nowrap;
 }
 .na-yamato-card p {
     margin: 0;
-    font-size: 12px;
-    line-height: 1.3;
+    font-size: 1rem;
+    line-height: 1.4;
     color: #cfc6b6;
 }
 .na-yamato-card-foot {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
 }
 .na-yamato-card-foot small {
-    font-size: 11px;
+    font-size: 0.85rem;
     color: #9f9686;
 }
 .na-yamato-use-btn {
-    padding: 4px 10px;
+    min-block-size: 2.25rem;
+    padding: 0.4rem 0.8rem;
     border: 1px solid rgba(79, 214, 232, 0.56);
     border-radius: 3px;
     background: rgba(41, 128, 156, 0.28);
     color: #eefbff;
-    font: 700 12px/1.2 'Rajdhani', sans-serif;
-    text-transform: uppercase;
+    font: 700 0.95rem/1.25 'Rajdhani', sans-serif;
     cursor: pointer;
 }
 .na-yamato-use-btn:disabled {

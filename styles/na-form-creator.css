@@ -3,20 +3,23 @@
     --form-panel: #1f1b23;
     --form-field: #100e16;
     --form-line: #51464b;
+    --form-control-line: #786b78;
     --form-ink: #f4ebdf;
     --form-muted: #c2b4ba;
     --form-gold: #f2c184;
     --form-cyan: #7adef2;
+    --form-danger: #ff9eac;
     --form-display: 'Orbitron', 'Segoe UI', sans-serif;
     --form-text: 'Rajdhani', 'Segoe UI', sans-serif;
     max-inline-size: calc(100vw - 1rem);
+    max-block-size: calc(100dvh - 1rem);
     color: var(--form-ink);
     background: var(--form-bg);
     color-scheme: dark;
 }
 
 .application.na-form-creator-editor {
-    block-size: min(46rem, calc(100dvh - 1rem));
+    block-size: min(51rem, calc(100dvh - 2rem));
 }
 
 .na-form-creator-window .window-header,
@@ -30,9 +33,8 @@
     border-inline-start: 3px solid var(--form-cyan);
 }
 
-.na-form-creator-window .window-title,
-.na-form-creator h3 {
-    font: 700 0.8rem/1.35 var(--form-display);
+.na-form-creator-window .window-title {
+    font: 700 0.95rem/1.35 var(--form-display);
 }
 
 .na-form-creator-window :is(.window-content, .dialog-form) {
@@ -48,43 +50,75 @@
     min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-block: 0.75rem;
     scrollbar-gutter: stable;
     scrollbar-color: var(--form-gold) var(--form-panel);
+    container: na-form / inline-size;
 }
 
 .na-form-creator-window .dialog-form > .form-footer {
     flex: none;
+    flex-wrap: wrap;
     justify-content: flex-end;
-    padding: 0.65rem 1rem;
+    gap: 0.65rem;
+    padding: 0.8rem 1.35rem;
     border-top: 1px solid var(--form-line);
+}
+
+.na-form-creator-window :is(.form-footer button, [data-na-ability-damage]) {
+    block-size: auto;
+    min-block-size: 2.55rem;
+    max-inline-size: 100%;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--form-control-line);
+    color: var(--form-ink);
+    background: var(--form-field);
+    font: 700 1rem/1.15 var(--form-text);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .na-form-creator-window .form-footer button {
     flex: 0 1 auto;
-    min-block-size: 2.25rem;
-    padding-inline: 1rem;
-    border: 1px solid var(--form-line);
-    color: var(--form-ink);
-    background: var(--form-field);
-    font: 700 1rem/1 var(--form-text);
 }
 
-.na-form-creator-window .form-footer button:is([data-action='criar'], [data-action='continuar'], [data-action='salvar']) {
+.na-form-creator-window .form-footer button:is([data-action='criar'], [data-action='continuar'], [data-action='salvar'], [data-action='add'], [data-action='ok'], [data-action='report'], [data-action='review']) {
     border-color: var(--form-gold);
     color: var(--form-field);
     background: var(--form-gold);
 }
 
+.na-form-creator-window .form-footer button.na-form-danger {
+    border-color: var(--form-danger);
+    color: var(--form-danger);
+}
+
+.na-form-creator-window :is(.form-footer button, [data-na-ability-damage]):hover:not(:disabled) {
+    border-color: var(--form-cyan);
+    cursor: pointer;
+}
+
+.na-form-creator-window :is(.form-footer button, [data-na-ability-damage]):disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .na-form-creator {
     display: grid;
-    gap: 0.8rem;
-    padding: 0.9rem;
-    font: 600 1rem/1.2 var(--form-text);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.15rem;
+    padding: 1.25rem;
+    font: 600 1.0625rem/1.35 var(--form-text);
+    overflow-wrap: anywhere;
+}
+
+.na-form-creator > :is(p, ul) {
+    margin-block: 0;
 }
 
 .na-form-creator > section {
     min-inline-size: 0;
-    padding: 0.8rem;
+    padding: 1.125rem;
     border: 1px solid var(--form-line);
     border-radius: 8px;
     background: var(--form-panel);
@@ -95,12 +129,13 @@
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.3rem 1rem;
-    margin-block-end: 0.65rem;
+    gap: 0.4rem 1rem;
+    margin-block-end: 0.9rem;
 }
 
 .na-form-creator h3 {
     margin: 0;
+    font: 700 0.9rem/1.35 var(--form-display);
     color: var(--form-gold);
 }
 
@@ -118,7 +153,7 @@
 .na-form-classification {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: 0.45rem 0.75rem;
+    gap: 0.85rem 1rem;
     align-items: start;
 }
 
@@ -129,7 +164,7 @@
 
 .na-form-creator label {
     display: grid;
-    gap: 0.2rem;
+    gap: 0.3rem;
     min-inline-size: 0;
 }
 
@@ -146,24 +181,111 @@
 
 .na-form-availability input {
     accent-color: var(--form-cyan);
-    --checkbox-background-color: #786b78;
+    --checkbox-background-color: var(--form-control-line);
     --checkbox-checked-color: var(--form-cyan);
     --checkbox-checkmark-color: var(--form-field);
 }
 
-.na-form-creator :is(input:not([type]), input[type='number'], select, textarea) {
+.na-form-creator :is(input:not([type]), input[type='text'], input[type='number'], select, textarea) {
     inline-size: 100%;
     min-inline-size: 0;
-    min-block-size: 2rem;
-    border: 1px solid var(--form-line);
+    min-block-size: 2.5rem;
+    border: 1px solid var(--form-control-line);
     border-radius: 4px;
     color: var(--form-ink);
     background: var(--form-field);
     font: inherit;
 }
 
+.na-form-creator :is(input:not([type]), input[type='text'], input[type='number'], textarea) {
+    padding: 0.45rem 0.65rem;
+}
+
 .na-form-creator textarea {
     resize: vertical;
+}
+
+.na-special-weapon-creator {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+    align-items: start;
+}
+
+.na-special-weapon-creator > section:last-child {
+    grid-column: 1 / -1;
+}
+
+.na-special-weapon-creator .na-form-grid,
+.na-manual-ability-damage .na-form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+.na-special-weapon-creator > section:last-child .na-form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.na-special-weapon-creator .na-form-classification,
+.na-manual-ability-damage .na-form-classification {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
+}
+
+.na-manual-ability-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem 1.35rem;
+}
+
+.na-manual-ability-description {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.na-manual-ability-damage {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0.75rem 1rem 1rem;
+    border: 1px solid var(--form-line);
+    border-radius: 4px;
+}
+
+.na-manual-ability-damage legend {
+    padding-inline: 0.4rem;
+    color: var(--form-gold);
+}
+
+.na-form-creator.na-breathing-form-creator textarea {
+    min-block-size: 7rem;
+}
+
+@container na-form (min-width: 46rem) {
+    .na-item-creator > .na-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .na-item-creator .na-form-grid > label:has(> textarea) {
+        grid-column: auto;
+    }
+
+    .na-manual-ability-fields {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+}
+
+@container na-form (min-width: 53rem) {
+    .na-breathing-form-creator {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    .na-breathing-form-creator .na-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .na-breathing-form-creator .na-form-classification {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .na-breathing-form-creator .na-form-feedback {
+        grid-column: 1 / -1;
+    }
 }
 
 .na-form-creator :is(input, textarea)::placeholder {
@@ -199,7 +321,7 @@
     color: var(--form-ink);
 }
 
-.na-form-creator-window :is(button, input, select, textarea):focus-visible,
+.na-form-creator-window :is(button, input, select, textarea, .na-form-table-scroll):focus-visible,
 .na-form-level-nav input:focus-visible + span {
     outline: 2px solid var(--form-cyan);
     outline-offset: 2px;
@@ -235,4 +357,90 @@
     border-inline-start: 3px solid var(--form-gold);
     color: var(--form-gold);
     background: var(--form-panel);
+}
+
+.na-form-creator :is(.na-form-grid, article) + :is(.na-form-grid, article) {
+    margin-block-start: 1rem;
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--form-line);
+}
+
+.na-form-creator article h4 {
+    margin: 0 0 0.25rem;
+    color: var(--form-gold);
+    font: 700 1.05rem/1.2 var(--form-text);
+}
+
+.na-form-creator article p {
+    margin: 0;
+    color: var(--form-ink);
+    line-height: 1.45;
+}
+
+.na-form-creator-window [data-na-ability-damage] {
+    grid-column: 1 / -1;
+    justify-self: end;
+    border-color: var(--form-cyan);
+    color: var(--form-cyan);
+}
+
+.na-form-creator-window [data-na-ability-damage]:hover:not(:disabled) {
+    color: var(--form-field);
+    background: var(--form-cyan);
+}
+
+.na-form-creator-window .na-form-table-scroll {
+    min-inline-size: 0;
+    overflow-x: auto;
+    scrollbar-color: var(--form-gold) var(--form-panel);
+}
+
+.na-form-creator-window :is(.na-derived-audit, .na-form-table-scroll) table {
+    inline-size: 100%;
+    margin: 0;
+    table-layout: fixed;
+    border: 1px solid var(--form-line);
+    color: var(--form-ink);
+    background: var(--form-field);
+}
+
+.na-form-creator-window .na-form-table-scroll table {
+    min-inline-size: 60rem;
+}
+
+.na-form-creator-window .na-form-table-scroll th:nth-child(6) {
+    inline-size: 23%;
+}
+
+.na-form-creator-window :is(.na-derived-audit, .na-form-table-scroll) :is(th, td) {
+    padding: 0.65rem 0.8rem;
+    border-block-end: 1px solid var(--form-line);
+    text-align: start;
+    vertical-align: top;
+}
+
+.na-form-creator-window :is(.na-derived-audit, .na-form-table-scroll) th {
+    color: var(--form-gold);
+    background: var(--form-panel);
+    text-shadow: none;
+}
+
+.na-form-creator-window .na-form-creator code {
+    color: var(--form-ink);
+    background: var(--form-panel);
+    white-space: pre-wrap;
+}
+
+@media (forced-colors: active) {
+    .na-form-creator-window {
+        --form-line: ButtonBorder;
+        --form-control-line: ButtonBorder;
+        --form-cyan: Highlight;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .na-form-creator-window :is(button, input, select, textarea) {
+        transition: none;
+    }
 }

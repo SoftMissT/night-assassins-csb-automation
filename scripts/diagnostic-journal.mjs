@@ -326,8 +326,13 @@ export async function openDiagnosticReportDialog() {
     if (!game.user?.isGM)
         return ui.notifications.warn('O Journal de diagnóstico é exclusivo do GM.');
     const result = await foundry.applications.api.DialogV2.input({
-        window: { title: 'Night Assassins Registrar diagnóstico' },
-        content: `<form><div class="form-group stacked"><label>Resumo</label><input name="summary" type="text" autofocus></div><div class="form-group stacked"><label>Detalhes / console</label><textarea name="details" rows="10"></textarea></div></form>`,
+        classes: ['na-form-creator-window'],
+        window: { title: 'Night Assassins Registrar diagnóstico', resizable: true },
+        position: { width: 820 },
+        content: `<div class="na-form-creator">
+            <label>Resumo <input name="summary" type="text" autofocus></label>
+            <label>Detalhes / console <textarea name="details" rows="12"></textarea></label>
+        </div>`,
         ok: { label: 'Registrar' },
     });
     if (!result) return null;
@@ -355,8 +360,10 @@ export async function openDiagnosticManager() {
         }
     };
     return foundry.applications.api.DialogV2.wait({
+        classes: ['na-form-creator-window'],
         window: { title: 'Night Assassins — Diagnóstico' },
-        content: '<p>Registre, abra ou exporte o Journal de diagnóstico.</p>',
+        position: { width: 780 },
+        content: '<div class="na-form-creator"><p>Registre, abra ou exporte o Journal de diagnóstico.</p></div>',
         buttons: [
             {
                 action: 'report',

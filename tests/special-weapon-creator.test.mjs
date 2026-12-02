@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 
-import { createSpecialWeapon, specialWeaponData } from '../scripts/item-creator.mjs';
+import { createSpecialWeapon, openSpecialWeaponCreator, specialWeaponData } from '../scripts/item-creator.mjs';
 
 describe('criador de Arma Especial', () => {
     test('normaliza vínculo, estado selado e JSONs do runtime', () => {
@@ -72,18 +72,18 @@ describe('criador de Arma Especial', () => {
     test('cria nos Itens do mundo quando não há Actor', async () => {
         const previous = globalThis.Item;
         let created;
-        globalThis.Item = {
-            implementation: {
-                createDocuments: async ([data]) => {
-                    created = data;
-                    return [{
-                        ...data,
-                        templateSystem: { reloadTemplate: async () => {} },
-                        sheet: { render: () => {} },
-                    }];
-                },
+        const implementation = {
+            async createDocuments([data]) {
+                assert.equal(this, implementation, 'Foundry precisa do contexto da classe Item');
+                created = data;
+                return [{
+                    ...data,
+                    templateSystem: { reloadTemplate: async () => {} },
+                    sheet: { render: () => {} },
+                }];
             },
         };
+        globalThis.Item = { implementation };
         try {
             const result = await createSpecialWeapon(null, { name: 'Lâmina do Mundo' });
             assert.equal(result.ok, true);
@@ -93,6 +93,43 @@ describe('criador de Arma Especial', () => {
             globalThis.Item = previous;
         }
     });
+});
+
+test('cancelar Criar Arma Especial preserva o mundo quando o template está ausente', async (t) => {
+    const previous = { game: globalThis.game, foundry: globalThis.foundry, ui: globalThis.ui };
+    t.after(() => Object.assign(globalThis, previous));
+    let imports = 0;
+    const warnings = [];
+    globalThis.game = {
+        user: { isGM: true },
+        packs: { get: () => ({}) },
+        items: Object.assign([], { importFromCompendium: async () => { imports += 1; return { id: 'novo' }; } }),
+    };
+    globalThis.ui = { notifications: { warn: value => warnings.push(value) } };
+    globalThis.foundry = { applications: { api: { DialogV2: { async wait(config) {
+        const button = config.buttons.find(entry => entry.action === 'cancelar');
+        return button.callback() ?? button.action;
+    } } } } };
+
+    assert.equal(await openSpecialWeaponCreator(), null);
+    assert.equal(imports, 0);
+    assert.deepEqual(warnings, []);
+});
+
+test('destino Itens do mundo resolve o template do mundo mesmo com ficha selecionada', async (t) => {
+    const previous = { game: globalThis.game, foundry: globalThis.foundry, Item: globalThis.Item };
+    t.after(() => Object.assign(globalThis, previous));
+    const template = id => ({ id, name: 'NA Arma Especial - Slayer', type: '_equippableItemTemplate' });
+    globalThis.game = {
+        user: { isGM: true, character: { name: 'Ficha', items: [template('template-ficha')], createEmbeddedDocuments() {} } },
+        packs: { get: () => ({}) },
+        items: [template('template-mundo')],
+    };
+    globalThis.foundry = { applications: { api: { DialogV2: { wait: async () => ({ name: 'Lâmina', destination: 'mundo' }) } } } };
+    globalThis.Item = { implementation: { createDocuments: async entries => entries } };
+
+    const created = await openSpecialWeaponCreator();
+    assert.equal(created.item.system.template, 'template-mundo');
 });
 
 test('Criar Arma Especial reaproveita a cópia do template no mundo em vez de importar outra', async () => {

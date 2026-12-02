@@ -338,10 +338,10 @@ export async function createSpecialWeapon(actor, values, { templateId = SPECIAL_
         });
         return { ok: true, item: await finishSpecialWeapon(created?.[0], templateId) };
     }
-    const create = globalThis.Item?.implementation?.createDocuments;
-    if (typeof create !== 'function')
+    const implementation = globalThis.Item?.implementation;
+    if (typeof implementation?.createDocuments !== 'function')
         return { ok: false, reason: 'Não foi possível criar o Item no mundo.' };
-    const created = await create([data]);
+    const created = await implementation.createDocuments([data]);
     return { ok: true, item: await finishSpecialWeapon(created?.[0], templateId) };
 }
 
@@ -352,32 +352,65 @@ export async function openSpecialWeaponCreator({ actorUuid } = {}) {
     const pack = globalThis.game?.packs?.get?.(WEAPON_PACK_ID);
     if (!pack)
         return globalThis.ui?.notifications?.error?.('Compêndio canônico de armas não encontrado.');
-    const templateId = await resolveTemplateId(actor, pack, SPECIAL_TEMPLATE_ID);
-    if (!templateId)
-        return globalThis.ui?.notifications?.warn?.('Template NA Arma Especial ausente neste mundo.');
-    const destination = actor
+    const canSaveOnActor = actor?.type !== '_template' && typeof actor?.createEmbeddedDocuments === 'function';
+    const destination = canSaveOnActor
         ? `<option value="mundo">Itens do mundo</option><option value="ator">${escapeHtml(actor.name)}</option>`
         : '<option value="mundo">Itens do mundo</option>';
     const result = await foundry.applications.api.DialogV2.wait({
-        window: { title: 'Criar Arma Especial' },
-        position: { width: 620 },
-        content: `<div class="na-special-weapon-creator">
-            <label>Nome <input name="nome" required maxlength="70" autofocus></label>
-            <label>Salvar em <select name="destino">${destination}</select></label>
-            <label>Entidade <input name="entidade" maxlength="70"></label>
-            <label>Demônio <input name="demonio" maxlength="70"></label>
-            <label>Lado dominante <input name="lado" maxlength="70"></label>
-            <label>Intensidade do vínculo <input name="intensidade" maxlength="70"></label>
-            <label>Valor de vínculo <input name="valor" type="number" min="0" max="999" value="0"></label>
-            <label>Nome do estado selado <input name="selado" maxlength="70"></label>
-            <label>Nome do primeiro despertar <input name="despertar" maxlength="70"></label>
-            <label>Ritual <input name="ritual" maxlength="140"></label>
-            <label>Gatilho de despertar <input name="gatilho" maxlength="140"></label>
-            <label>Reação da Entidade <input name="reacao" maxlength="140"></label>
-            <label>Descrição curta <textarea name="descricao" rows="2"></textarea></label>
-            <label>Regras, técnicas e despertar <textarea name="regras" rows="3"></textarea></label>
+        classes: ['na-form-creator-window', 'na-form-creator-editor'],
+        window: { title: 'Criar Arma Especial', resizable: true },
+        position: { width: 680 },
+        modal: true,
+        content: `<div class="na-form-creator na-special-weapon-creator">
+            <section aria-label="Dados da arma">
+                <header><h3>Dados da arma</h3><p>Só o nome é obrigatório.</p></header>
+                <div class="na-form-grid">
+                    <label>Nome <input name="nome" required maxlength="70" autofocus></label>
+                    <label>Salvar em <select name="destino">${destination}</select></label>
+                    <label>Descrição curta <textarea name="descricao" rows="2"></textarea></label>
+                </div>
+            </section>
+            <section aria-label="Vínculo">
+                <header><h3>Vínculo</h3></header>
+                <div class="na-form-grid">
+                    <label>Entidade <input name="entidade" maxlength="70"></label>
+                    <label>Demônio <input name="demonio" maxlength="70"></label>
+                    <div class="na-form-classification">
+                        <label>Lado dominante <input name="lado" maxlength="70"></label>
+                        <label>Intensidade <input name="intensidade" maxlength="70"></label>
+                        <label>Valor <input name="valor" type="number" min="0" max="999" value="0"></label>
+                    </div>
+                </div>
+            </section>
+            <section aria-label="Despertar">
+                <header><h3>Despertar</h3></header>
+                <div class="na-form-grid">
+                    <label>Nome do estado selado <input name="selado" maxlength="70"></label>
+                    <label>Nome do primeiro despertar <input name="despertar" maxlength="70"></label>
+                    <label>Ritual <input name="ritual" maxlength="140"></label>
+                    <label>Gatilho de despertar <input name="gatilho" maxlength="140"></label>
+                    <label>Reação da Entidade <input name="reacao" maxlength="140"></label>
+                    <label>Regras e técnicas <textarea name="regras" rows="3"></textarea></label>
+                </div>
+            </section>
         </div>`,
         rejectClose: false,
+        render: (_event, dialog) => {
+            const form = dialog.element.querySelector('form');
+            const name = form.elements.nome;
+            const validate = (event) => {
+                if (event.type === 'click' && !event.target.closest('button[data-action="criar"]')) return;
+                if (event.submitter && event.submitter.dataset.action !== 'criar') return;
+                name.setCustomValidity(name.value.trim() ? '' : 'Informe o nome da arma.');
+                if (form.reportValidity()) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            };
+            // DialogV2 trata cliques do rodapé e envio por teclado por caminhos distintos.
+            form.addEventListener('click', validate, { capture: true });
+            form.addEventListener('submit', validate, { capture: true });
+            name.addEventListener('input', () => name.setCustomValidity(''));
+        },
         buttons: [
             {
                 action: 'criar',
@@ -400,11 +433,16 @@ export async function openSpecialWeaponCreator({ actorUuid } = {}) {
                     rules: button.form.elements.regras.value,
                 }),
             },
-            { action: 'cancelar', label: 'Cancelar', callback: () => null },
+            { action: 'cancelar', label: 'Cancelar', type: 'button', callback: () => false },
         ],
     });
-    if (!result) return null;
-    const target = result.destination === 'ator' && actor ? actor : null;
+    if (!result || typeof result !== 'object') return null;
+    if (!String(result.name ?? '').trim())
+        return globalThis.ui?.notifications?.warn?.('Informe o nome da arma.');
+    const target = result.destination === 'ator' && canSaveOnActor ? actor : null;
+    const templateId = await resolveTemplateId(target, pack, SPECIAL_TEMPLATE_ID);
+    if (!templateId)
+        return globalThis.ui?.notifications?.warn?.('Template NA Arma Especial ausente neste mundo.');
     const created = await createSpecialWeapon(target, result, { templateId });
     if (created.ok) {
         const where = target ? ` em ${target.name}` : ' nos Itens do mundo';

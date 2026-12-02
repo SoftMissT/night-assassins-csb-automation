@@ -9,12 +9,15 @@
  * - expõe o pending para hit-service/damage-service sem duplicar o pipeline normal.
  */
 
-import { MODULE_ID } from './constants.mjs';
+import { ATTRIBUTES, MODULE_ID, TIPOS_ACAO, TIPOS_DANO } from './constants.mjs';
 import { consumeSlayerActions } from './action-service.mjs';
 import { applyStackingBreathingStatus } from './breath-service.mjs';
+import { buildEntryFormula, isValidDamageFormula } from './damage-formula.mjs';
+import { normalizePresetEntry } from './damage-preset-service.mjs';
 import { resolveSheetAttribute } from './sheet-attributes.mjs';
 import { slayerWeaponRank, weaponProfilesForActor } from './weapon-service.mjs';
 import { escapeHtml } from './blade-soul-core.mjs';
+import { itemSheetKind } from './item-sheet-skin.mjs';
 import {
     YAMATO_V3_ABILITIES,
     YAMATO_V3_CAPACITIES,
@@ -355,9 +358,194 @@ export function registerSpecialWeaponRuntime() {
     });
 }
 
+const abilityDamageActions = TIPOS_ACAO.filter(({ key, damage }) => damage && key !== 'epica');
+const MANUAL_ABILITIES_KEY = 'arma_especial_habilidades_json';
+
+function hasAbilityDamage(damage = {}) {
+    return Boolean(damage.dado || Number(damage.fixo ?? 0) !== 0 || damage.attrs?.length || damage.tiposDano?.length);
+}
+
+function abilityDamageEntry(raw = {}) {
+    const entry = normalizePresetEntry(raw);
+    if (!entry?.tiposDano.length || !(entry.dado || entry.fixo || entry.attrs.length) ||
+        !Number.isFinite(Number(raw.fixo ?? 0))) return null;
+    const attrs = Object.fromEntries(ATTRIBUTES.map(({ key }) => [key, 1]));
+    return isValidDamageFormula(buildEntryFormula(entry.dado, entry.fixo, entry.attrs, attrs)) ? entry : null;
+}
+
+function manualAbilityErrors(values, registered) {
+    const { nome, efeito, tiposDano } = values;
+    const hasDamage = hasAbilityDamage(values);
+    const required = registered || nome || efeito || hasDamage;
+    return {
+        nome: required && !nome ? 'Informe o nome.' : nome.length > 70 ? 'Use até 70 caracteres no nome.' : '',
+        efeito: required && !efeito ? 'Descreva o efeito.' : efeito.length > 1500 ? 'Use até 1500 caracteres no efeito.' : '',
+        tipo: hasDamage && !tiposDano.length ? 'Escolha o tipo de dano.' : '',
+        dado: hasDamage && tiposDano.length && !abilityDamageEntry(values)
+            ? 'Informe uma fórmula, um valor fixo ou um atributo de dano válido.' : '',
+    };
+}
+
+function renderManualAbilityFields(index, { nome = '', efeito = '', dano } = {}, registered = false) {
+    const select = (name, selected, choices, emptyLabel) => `<select name="${name}">
+        <option value="">${emptyLabel}</option>
+        ${choices.map(({ key, label }) => `<option value="${key}"${selected === key ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}
+    </select>`;
+    return `<div class="na-form-grid">
+        <label>Nome <input name="nome${index}" maxlength="70" value="${escapeHtml(nome)}"></label>
+        <label>Efeito e regras de uso <textarea name="efeito${index}" rows="3" maxlength="1500">${escapeHtml(efeito)}</textarea></label>
+        <label>Fórmula de dano <input name="dado${index}" maxlength="80" value="${escapeHtml(dano?.dado)}" placeholder="Ex.: 2d6"></label>
+        <label>Dano fixo <input name="fixo${index}" type="number" step="any" value="${escapeHtml(dano?.fixo || '')}"></label>
+        <label>Atributo ${select(`atributo${index}`, dano?.attrs?.[0], ATTRIBUTES, 'Nenhum')}</label>
+        <label>Tipo de dano ${select(`tipo${index}`, dano?.tiposDano?.[0], TIPOS_DANO, 'Escolher tipo')}</label>
+        <label>Ação ${select(`acao${index}`, dano?.tipoAcao ?? 'ataque', abilityDamageActions, 'Sem ação')}</label>
+        ${registered && abilityDamageEntry(dano) ? `<button type="button" data-na-ability-damage="${index}" aria-label="Rolar dano de ${escapeHtml(nome)}">Rolar dano</button>` : ''}
+    </div>`;
+}
+
+async function promptManualWeaponAbilities(itemName, { editable, references, manuals }) {
+    const fieldValue = (form, field) => form.elements[field]?.value.trim() ?? '';
+    const read = form => Array.from({ length: manuals.length + 1 }, (_, index) => ({
+        nome: fieldValue(form, `nome${index}`),
+        efeito: fieldValue(form, `efeito${index}`),
+        dado: fieldValue(form, `dado${index}`),
+        fixo: fieldValue(form, `fixo${index}`),
+        attrs: [fieldValue(form, `atributo${index}`)].filter(Boolean),
+        tiposDano: [fieldValue(form, `tipo${index}`)].filter(Boolean),
+        tipoAcao: fieldValue(form, `acao${index}`),
+    }));
+    let damageIndex = null;
+    const result = await foundry.applications.api.DialogV2.wait({
+        classes: ['na-form-creator-window', 'na-form-creator-editor'],
+        window: { title: 'Habilidades da Arma Especial', resizable: true },
+        position: { width: 620 },
+        modal: true,
+        rejectClose: false,
+        content: `<div class="na-form-creator">
+            <section aria-label="Habilidades registradas">
+                <header><h3>Habilidades registradas</h3><p>${escapeHtml(itemName)}</p></header>
+                ${references.map(entry => `<article><h4>${escapeHtml(entry.nome)}</h4>
+                    <p>${escapeHtml([entry.tipo, entry.alvo, entry.efeito ?? entry.efeitos ?? entry.base, entry.observacao]
+                        .filter(Boolean).flat().join('\n')).replaceAll('\n', '<br>')}</p></article>`).join('')}
+                ${editable ? manuals.map(([, entry], index) => renderManualAbilityFields(index, entry, true)).join('') : ''}
+                ${!references.length && !(editable && manuals.length) ? '<p>Nenhuma habilidade cadastrada.</p>' : ''}
+            </section>
+            ${editable ? `<section aria-label="Nova habilidade">
+                <header><h3>Nova habilidade</h3><p>Preencha o dano se a habilidade for ofensiva.</p></header>
+                ${renderManualAbilityFields(manuals.length)}
+            </section>` : ''}
+        </div>`,
+        render: (_event, dialog) => {
+            if (!editable) return;
+            const form = dialog.element.querySelector('form');
+            const initialValues = JSON.stringify(read(form));
+            for (const button of dialog.element.querySelectorAll('[data-na-ability-damage]')) {
+                button.addEventListener('click', () => {
+                    if (damageIndex !== null) return;
+                    if (JSON.stringify(read(form)) !== initialValues) {
+                        ui.notifications?.warn?.('Salve as alterações das habilidades antes de rolar o dano.');
+                        return;
+                    }
+                    damageIndex = Number(button.dataset.naAbilityDamage);
+                    void dialog.close();
+                });
+            }
+            const validate = (event) => {
+                if (event.type === 'click' && !event.target.closest('button[data-action="salvar"]')) return;
+                for (const [index, values] of read(form).entries()) {
+                    const errors = manualAbilityErrors(values, index < manuals.length);
+                    for (const [field, message] of Object.entries(errors)) {
+                        form.elements[`${field}${index}`].setCustomValidity(message);
+                    }
+                }
+                if (form.reportValidity()) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            };
+            form.addEventListener('click', validate, { capture: true });
+            form.addEventListener('submit', validate, { capture: true });
+            form.addEventListener('input', () => {
+                for (const field of form.querySelectorAll(':invalid')) {
+                    if (field.validity?.customError) field.setCustomValidity('');
+                }
+            });
+        },
+        buttons: [
+            ...(editable ? [{ action: 'salvar', label: 'Salvar habilidades', default: true,
+                callback: (_event, button) => read(button.form) }] : []),
+            { action: 'cancelar', label: editable ? 'Cancelar' : 'Fechar', type: 'button', callback: () => false },
+        ],
+    });
+    return { result, damageIndex };
+}
+
+async function rollManualAbilityDamage(item, ability, options) {
+    const damage = abilityDamageEntry(ability?.dano);
+    if (!damage) return ui.notifications?.warn?.('O dano desta habilidade está inválido.');
+    const actor = await resolveBearer(item, options);
+    if (!actor || !(actor.isOwner || game.user?.isGM))
+        return ui.notifications?.warn?.('Selecione o portador da arma em uma ficha que você possa controlar.');
+    const { rollDamage } = await import('./damage-service.mjs');
+    return rollDamage({ actor, nome: ability.nome, entradas: [damage], weaponItem: item,
+        weaponLabel: item.name, promptHealOrDamage: true });
+}
+
+async function saveManualWeaponAbilities(item, values, { stored, manuals }) {
+    if (values.length !== manuals.length + 1 || values.some((row, index) =>
+        Object.values(manualAbilityErrors(row, index < manuals.length)).some(Boolean)))
+        return ui.notifications?.warn?.('Confira o nome, o efeito e os dados de dano da habilidade.');
+    const updated = structuredClone(stored ?? {});
+    const mergeAbility = (entry, values) => {
+        const merged = { ...entry, nome: values.nome, efeito: values.efeito };
+        const damage = abilityDamageEntry(values);
+        if (damage) merged.dano = damage;
+        else delete merged.dano;
+        return merged;
+    };
+    for (const [index, [id, entry]] of manuals.entries()) updated[id] = mergeAbility(entry, values[index]);
+    const added = mergeAbility({ manual: true }, values.at(-1));
+    if (added.nome) {
+        if (Array.isArray(updated)) updated.push(added);
+        else updated[`custom_${foundry.utils.randomID()}`] = added;
+    }
+    const serialized = JSON.stringify(updated);
+    if (serialized === JSON.stringify(stored ?? {})) return null;
+    await item.update({ [`system.props.${MANUAL_ABILITIES_KEY}`]: serialized }, { naCsbAutomation: true, naSpecialWeapon: true });
+    ui.notifications?.info?.('Habilidades salvas.');
+    return { ok: true };
+}
+
+async function openManualWeaponAbilities(item, options) {
+    const raw = item.system?.props?.[MANUAL_ABILITIES_KEY];
+    const before = JSON.stringify(raw);
+    const stored = structured(raw, null);
+    if (!stored && !emptyRuntimeValue(raw))
+        return ui.notifications?.warn?.('Os dados anteriores de habilidades estão inválidos.');
+    const canEdit = () => !item.pack && typeof item.update === 'function' && (item.isOwner || game.user?.isGM);
+    const editable = canEdit();
+    const official = await canonicalSpecialWeapon(item).catch(() => null);
+    const catalog = structured(official?.system?.props?.[MANUAL_ABILITIES_KEY]);
+    const references = Object.values({ ...catalog, ...stored }).filter(entry => entry?.nome && (!editable || entry.manual !== true));
+    const manuals = Object.entries(stored ?? {}).filter(([, entry]) => entry?.manual === true);
+    const { result, damageIndex } = await promptManualWeaponAbilities(item.name, { editable, references, manuals });
+    if (damageIndex === null && (!editable || !Array.isArray(result))) return null;
+    if (!canEdit() || JSON.stringify(item.system?.props?.[MANUAL_ABILITIES_KEY]) !== before) {
+        const action = damageIndex === null ? 'salvar' : 'rolar o dano';
+        return ui.notifications?.warn?.(`A arma mudou. Reabra as habilidades antes de ${action}.`);
+    }
+    if (damageIndex !== null) return rollManualAbilityDamage(item, manuals[damageIndex]?.[1], options);
+    return saveManualWeaponAbilities(item, result, { stored, manuals });
+}
+
 export async function openSpecialWeaponAbilities(options = {}) {
     const item = await resolveSpecialItem(options);
     if (!item) return ui.notifications?.warn?.('Arma especial não encontrada.');
+    const isYamato = isYamatoWeapon(item);
+    const name = String(item.system?.props?.arma_nome ?? item.name ?? '');
+    if (!isYamato && name !== YAMATO_NAME) {
+        if (itemSheetKind(item) !== 'especial') return ui.notifications?.warn?.('Arma especial não encontrada.');
+        return openManualWeaponAbilities(item, options);
+    }
     const actor = await resolveBearer(item, options);
     if (!actor)
         return ui.notifications?.warn?.(
@@ -366,18 +554,11 @@ export async function openSpecialWeaponAbilities(options = {}) {
 
     const hydration = await hydrateSpecialWeaponItem(item);
     const localProps = item.system?.props ?? {};
-    const name = String(localProps.arma_nome ?? item.name ?? '');
-
-    if (isYamatoWeapon(item)) {
+    if (isYamato) {
         return openYamatoV3Console({ ...options, item, actor });
     }
 
     const canonicalProps = hydration.canonical?.system?.props ?? {};
-    if (name !== YAMATO_NAME)
-        return ui.notifications?.info?.(
-            `${name || 'Esta arma'} ainda não possui automação executável. O runtime universal já está preparado.`
-        );
-
     const rank = slayerWeaponRank(actor.system?.props ?? {});
     const side = currentYamatoSide(localProps);
     const state = String(localProps.arma_especial_estado_atual ?? 'Selada');

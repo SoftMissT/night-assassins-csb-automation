@@ -162,12 +162,14 @@ async function chooseItemRecipient() {
         .map((actor) => `<option value="${escapeHtml(actor.id)}">${escapeHtml(actor.name)}</option>`)
         .join('');
     const id = await foundry.applications.api.DialogV2.wait({
+        classes: ['na-form-creator-window'],
         window: { title: 'Criar Item' },
-        content: `<div class="na-item-creator"><label>Ficha de destino <select name="recipient" required>
+        position: { width: 600 },
+        content: `<div class="na-form-creator na-item-creator"><label>Ficha de destino <select name="recipient" required>
             <option value="">Selecione uma ficha</option>${options}</select></label></div>`,
         rejectClose: false,
         buttons: [
-            { action: 'cancelar', label: 'Cancelar', callback: () => null },
+            { action: 'cancelar', label: 'Cancelar', type: 'button', callback: () => false },
             {
                 action: 'continuar',
                 label: 'Continuar',
@@ -192,21 +194,21 @@ export async function openGenericItemCreator({ actorUuid } = {}) {
     const pack = globalThis.game?.packs?.get?.(WEAPON_PACK_ID);
     if (!pack)
         return globalThis.ui?.notifications?.error?.('Compêndio canônico de itens não encontrado.');
-    const templateId = await resolveTemplateId(actor, pack, GENERIC_TEMPLATE_ID);
-    if (!templateId)
-        return globalThis.ui?.notifications?.warn?.('Template NA Item Genérico ausente neste mundo.');
     const result = await foundry.applications.api.DialogV2.wait({
-        window: { title: `Criar Item — ${actor.name ?? 'Ficha'}` },
-        position: { width: 520 },
-        content: `<div class="na-item-creator">
+        classes: ['na-form-creator-window'],
+        window: { title: `Criar Item — ${actor.name ?? 'Ficha'}`, resizable: true },
+        position: { width: 820 },
+        content: `<div class="na-form-creator na-item-creator"><div class="na-form-grid">
             <label>Nome <input name="nome" required maxlength="70" autofocus></label>
             <label>Raridade <input name="raridade" maxlength="20"></label>
-            <label>Preço <input name="preco" maxlength="60"></label>
-            <label>Quantidade <input name="quantidade" type="number" min="0" max="999" value="1"></label>
-            <label>Espaço <input name="espacos" type="number" min="0" max="999" value="0"></label>
-            <label>Efeito <textarea name="efeito" rows="3"></textarea></label>
-            <label>História <textarea name="historia" rows="3"></textarea></label>
-        </div>`,
+            <div class="na-form-classification">
+                <label>Preço <input name="preco" maxlength="60"></label>
+                <label>Quantidade <input name="quantidade" type="number" min="0" max="999" value="1"></label>
+                <label>Espaço <input name="espacos" type="number" min="0" max="999" value="0"></label>
+            </div>
+            <label>Efeito <textarea name="efeito" rows="6"></textarea></label>
+            <label>História <textarea name="historia" rows="6"></textarea></label>
+        </div></div>`,
         rejectClose: false,
         buttons: [
             {
@@ -223,10 +225,13 @@ export async function openGenericItemCreator({ actorUuid } = {}) {
                     history: button.form.elements.historia.value,
                 }),
             },
-            { action: 'cancelar', label: 'Cancelar', callback: () => null },
+            { action: 'cancelar', label: 'Cancelar', type: 'button', callback: () => false },
         ],
     });
     if (!result) return null;
+    const templateId = await resolveTemplateId(actor, pack, GENERIC_TEMPLATE_ID);
+    if (!templateId)
+        return globalThis.ui?.notifications?.warn?.('Template NA Item Genérico ausente neste mundo.');
     const created = await createGenericItem(actor, result, { templateId });
     if (created.ok)
         globalThis.ui?.notifications?.info?.(`${created.item?.name ?? 'Item'} adicionado a ${actor.name}.`);
@@ -359,7 +364,7 @@ export async function openSpecialWeaponCreator({ actorUuid } = {}) {
     const result = await foundry.applications.api.DialogV2.wait({
         classes: ['na-form-creator-window', 'na-form-creator-editor'],
         window: { title: 'Criar Arma Especial', resizable: true },
-        position: { width: 680 },
+        position: { width: 980 },
         modal: true,
         content: `<div class="na-form-creator na-special-weapon-creator">
             <section aria-label="Dados da arma">
@@ -367,7 +372,7 @@ export async function openSpecialWeaponCreator({ actorUuid } = {}) {
                 <div class="na-form-grid">
                     <label>Nome <input name="nome" required maxlength="70" autofocus></label>
                     <label>Salvar em <select name="destino">${destination}</select></label>
-                    <label>Descrição curta <textarea name="descricao" rows="2"></textarea></label>
+                    <label>Descrição curta <textarea name="descricao" rows="4"></textarea></label>
                 </div>
             </section>
             <section aria-label="Vínculo">
@@ -390,7 +395,7 @@ export async function openSpecialWeaponCreator({ actorUuid } = {}) {
                     <label>Ritual <input name="ritual" maxlength="140"></label>
                     <label>Gatilho de despertar <input name="gatilho" maxlength="140"></label>
                     <label>Reação da Entidade <input name="reacao" maxlength="140"></label>
-                    <label>Regras e técnicas <textarea name="regras" rows="3"></textarea></label>
+                    <label>Regras e técnicas <textarea name="regras" rows="5"></textarea></label>
                 </div>
             </section>
         </div>`,
@@ -466,13 +471,15 @@ export async function openItemCreator({ actorUuid } = {}) {
         .map((choice) => `<option value="${escapeHtml(choice.id)}">${escapeHtml(choice.name)} · ${escapeHtml(choice.category)}</option>`)
         .join('');
     const chosen = await foundry.applications.api.DialogV2.wait({
+        classes: ['na-form-creator-window'],
         window: { title: `Adicionar Item — ${actor.name ?? 'Ficha'}` },
-        content: `<label>Item canônico</label><select name="catalogItem">${options}</select>`,
+        position: { width: 660 },
+        content: `<div class="na-form-creator"><label>Item canônico <select name="catalogItem">${options}</select></label></div>`,
         modal: true,
         rejectClose: false,
         buttons: [
             { action: 'add', label: 'Adicionar ao Actor', callback: (_event, button) => button.form.elements.catalogItem.value },
-            { action: 'cancel', label: 'Cancelar', callback: () => null },
+            { action: 'cancel', label: 'Cancelar', type: 'button', callback: () => false },
         ],
     });
     if (!chosen) return null;

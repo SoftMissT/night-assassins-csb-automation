@@ -8,6 +8,8 @@ import {
     createGenericItem,
     genericItemData,
     GENERIC_ITEM_ICON,
+    openGenericItemCreator,
+    openItemCreator,
 } from '../scripts/item-creator.mjs';
 
 const source = {
@@ -19,6 +21,42 @@ const source = {
     type: 'equippableItem',
     system: { template: 'NAWeaponTpl00001', props: { arma_nome: 'Katana', arma_categoria: 'basica' } },
 };
+
+for (const [label, open, selectRecipient] of [
+    ['Item genérico', openGenericItemCreator, false],
+    ['catálogo', openItemCreator, false],
+    ['destino', openGenericItemCreator, true],
+]) {
+    test(`cancelar ${label} não importa template nem altera a ficha`, async (t) => {
+        const previous = Object.fromEntries(['game', 'foundry', 'canvas', 'ui'].map(key => [key, globalThis[key]]));
+        t.after(() => Object.assign(globalThis, previous));
+        const effects = [];
+        const actor = {
+            id: 'ficha', name: 'Ficha', type: 'character', isOwner: true, items: [],
+            createEmbeddedDocuments: async () => { effects.push('criar item'); return []; },
+        };
+        globalThis.canvas = { ready: false };
+        globalThis.game = {
+            user: { isGM: true, character: selectRecipient ? null : actor },
+            actors: Object.assign([actor], { get: () => { effects.push('resolver destino'); return null; } }),
+            packs: { get: () => ({ getDocuments: async () => [source] }) },
+            items: { importFromCompendium: async () => { effects.push('importar template'); return { id: 'novo' }; } },
+        };
+        globalThis.ui = { notifications: { warn: (message) => effects.push(message) } };
+        let dialog;
+        let cancel;
+        globalThis.foundry = { applications: { api: { DialogV2: { async wait(config) {
+            dialog = config;
+            cancel = config.buttons.find(button => button.action.startsWith('cancel'));
+            return cancel.callback() ?? cancel.action;
+        } } } } };
+
+        assert.equal(await open(), null);
+        assert.deepEqual(effects, []);
+        assert.ok(dialog.classes.includes('na-form-creator-window'));
+        assert.equal(cancel.type, 'button');
+    });
+}
 
 describe('criador de Item do catálogo', () => {
     test('lista somente documentos de Item com arma', () => {

@@ -33,7 +33,9 @@ function groupTable(items) {
             return `<tr><td>${escapeHtml(item.name)}</td><td><code>${escapeHtml(item.id)}</code></td><td><code>${escapeHtml(item.uuid)}</code></td><td><code>${escapeHtml(item.system?.template)}</code></td><td>${escapeHtml(props.arma_nome)}</td><td><code>${escapeHtml(props.arma_perfis_ataque_json)}</code></td><td>${escapeHtml(created)}</td></tr>`;
         })
         .join('');
-    return `<div style="overflow:auto"><table><thead><tr><th>Nome</th><th>ID</th><th>UUID</th><th>Template</th><th>arma_nome</th><th>Perfis JSON</th><th>Criado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="na-form-table-scroll" tabindex="0" role="region" aria-label="Comparação de armas duplicadas">
+        <table><thead><tr><th scope="col">Nome</th><th scope="col">ID</th><th scope="col">UUID</th><th scope="col">Template</th><th scope="col">arma_nome</th><th scope="col">Perfis JSON</th><th scope="col">Criado</th></tr></thead><tbody>${rows}</tbody></table>
+    </div>`;
 }
 
 /**
@@ -53,8 +55,13 @@ export async function diagnoseDuplicateWeapons(actor) {
     let deleted = 0;
     for (const [name, items] of duplicates) {
         const review = await DialogV2.wait({
-            window: { title: `Diagnóstico ${name}` },
-            content: `<p>Foram encontrados <strong>${items.length}</strong> Documents distintos. Nada será apagado sem confirmação individual.</p>${groupTable(items)}`,
+            classes: ['na-form-creator-window'],
+            window: { title: `Diagnóstico ${name}`, resizable: true },
+            position: { width: 1080 },
+            content: `<div class="na-form-creator">
+                <p>Foram encontrados <strong>${items.length}</strong> Documents distintos. Nada será apagado sem confirmação individual.</p>
+                ${groupTable(items)}
+            </div>`,
             buttons: [
                 { action: 'review', label: 'Revisar exclusões', default: true, callback: () => true },
                 { action: 'cancel', label: 'Manter todos', callback: () => false },
@@ -65,9 +72,10 @@ export async function diagnoseDuplicateWeapons(actor) {
         if (!review) continue;
         for (const item of items) {
             const remove = await DialogV2.confirm({
+                classes: ['na-form-creator-window'],
                 window: { title: `Excluir ${item.name}?` },
-                content: `<p>Excluir somente este Document?</p><ul><li>ID: <code>${escapeHtml(item.id)}</code></li><li>UUID: <code>${escapeHtml(item.uuid)}</code></li></ul><p><strong>Esta ação não afeta as outras armas do grupo.</strong></p>`,
-                yes: { label: 'Excluir este Item' },
+                content: `<div class="na-form-creator"><p>Excluir somente este Document?</p><ul><li>ID: <code>${escapeHtml(item.id)}</code></li><li>UUID: <code>${escapeHtml(item.uuid)}</code></li></ul><p><strong>Esta ação não afeta as outras armas do grupo.</strong></p></div>`,
+                yes: { label: 'Excluir este Item', class: 'na-form-danger' },
                 no: { label: 'Manter este Item' },
                 modal: true,
             });

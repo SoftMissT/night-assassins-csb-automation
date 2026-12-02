@@ -47,14 +47,11 @@ export function parseActionState(value) {
     if (!value) return defaultActionState();
     let raw = value;
     if (typeof raw === 'string') {
-        const decoded = raw
-            .replace(/<[^>]*>/g, '')
-            .replaceAll('&quot;', '"')
-            .replaceAll('&#34;', '"')
-            .replaceAll('&amp;', '&')
-            .trim();
+        const start = raw.indexOf('{');
+        const end = raw.lastIndexOf('}');
+        if (start === -1 || end === -1 || end < start) return defaultActionState();
         try {
-            raw = JSON.parse(decoded.slice(decoded.indexOf('{'), decoded.lastIndexOf('}') + 1));
+            raw = JSON.parse(raw.slice(start, end + 1));
         } catch (_) {
             return defaultActionState();
         }

@@ -391,15 +391,24 @@ function renderManualAbilityFields(index, { nome = '', efeito = '', dano } = {},
         <option value="">${emptyLabel}</option>
         ${choices.map(({ key, label }) => `<option value="${key}"${selected === key ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}
     </select>`;
-    return `<div class="na-form-grid">
-        <label>Nome <input name="nome${index}" maxlength="70" value="${escapeHtml(nome)}"></label>
-        <label>Efeito e regras de uso <textarea name="efeito${index}" rows="3" maxlength="1500">${escapeHtml(efeito)}</textarea></label>
-        <label>Fórmula de dano <input name="dado${index}" maxlength="80" value="${escapeHtml(dano?.dado)}" placeholder="Ex.: 2d6"></label>
-        <label>Dano fixo <input name="fixo${index}" type="number" step="any" value="${escapeHtml(dano?.fixo || '')}"></label>
-        <label>Atributo ${select(`atributo${index}`, dano?.attrs?.[0], ATTRIBUTES, 'Nenhum')}</label>
-        <label>Tipo de dano ${select(`tipo${index}`, dano?.tiposDano?.[0], TIPOS_DANO, 'Escolher tipo')}</label>
-        <label>Ação ${select(`acao${index}`, dano?.tipoAcao ?? 'ataque', abilityDamageActions, 'Sem ação')}</label>
-        ${registered && abilityDamageEntry(dano) ? `<button type="button" data-na-ability-damage="${index}" aria-label="Rolar dano de ${escapeHtml(nome)}">Rolar dano</button>` : ''}
+    return `<div class="na-form-grid na-manual-ability-fields">
+        <div class="na-manual-ability-description">
+            <label>Nome <input name="nome${index}" maxlength="70" value="${escapeHtml(nome)}"></label>
+            <label>Efeito e regras de uso <textarea name="efeito${index}" rows="6" maxlength="1500">${escapeHtml(efeito)}</textarea></label>
+        </div>
+        <fieldset class="na-manual-ability-damage">
+            <legend>Dano</legend>
+            <div class="na-form-grid">
+                <label>Fórmula de dano <input name="dado${index}" maxlength="80" value="${escapeHtml(dano?.dado)}" placeholder="Ex.: 2d6"></label>
+                <label>Dano fixo <input name="fixo${index}" type="number" step="any" value="${escapeHtml(dano?.fixo || '')}"></label>
+                <div class="na-form-classification">
+                    <label>Atributo ${select(`atributo${index}`, dano?.attrs?.[0], ATTRIBUTES, 'Nenhum')}</label>
+                    <label>Tipo de dano ${select(`tipo${index}`, dano?.tiposDano?.[0], TIPOS_DANO, 'Escolher tipo')}</label>
+                    <label>Ação ${select(`acao${index}`, dano?.tipoAcao ?? 'ataque', abilityDamageActions, 'Sem ação')}</label>
+                </div>
+                ${registered && abilityDamageEntry(dano) ? `<button type="button" data-na-ability-damage="${index}" aria-label="Rolar dano de ${escapeHtml(nome)}">Rolar dano</button>` : ''}
+            </div>
+        </fieldset>
     </div>`;
 }
 
@@ -418,7 +427,7 @@ async function promptManualWeaponAbilities(itemName, { editable, references, man
     const result = await foundry.applications.api.DialogV2.wait({
         classes: ['na-form-creator-window', 'na-form-creator-editor'],
         window: { title: 'Habilidades da Arma Especial', resizable: true },
-        position: { width: 620 },
+        position: { width: 1000 },
         modal: true,
         rejectClose: false,
         content: `<div class="na-form-creator">
@@ -1339,7 +1348,7 @@ export async function openYamatoV3Console(options = {}) {
 
     const result = await foundry.applications.api.DialogV2.wait({
         classes: ['na-dual-soul-dialog', 'na-yamato-window'],
-        position: { width: 880 },
+        position: { width: 1040 },
         window: { title: `${item.name} Kairen v3.0` },
         content: yamatoV3DialogHtml(item, actor, state, rank),
         modal: true,

@@ -433,9 +433,11 @@ export async function openDerivedBonusAudit(options = {}) {
               )
               .join('')
         : '<tr><td colspan="4">Nenhum bônus derivado ativo.</td></tr>';
-    const content = `<div class="na-derived-audit"><p><strong>${escapeHtml(actor.name)}</strong></p><p>${escapeHtml(derivedBonusSummary(resolved))}</p><table><thead><tr><th>Origem</th><th>Fonte</th><th>Canal</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    const content = `<div class="na-form-creator na-derived-audit"><p><strong>${escapeHtml(actor.name)}</strong></p><p>${escapeHtml(derivedBonusSummary(resolved))}</p><table><thead><tr><th scope="col">Origem</th><th scope="col">Fonte</th><th scope="col">Canal</th><th scope="col">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     return foundry.applications.api.DialogV2.wait({
-        window: { title: `Auditar bônus ${actor.name}` },
+        classes: ['na-form-creator-window'],
+        window: { title: `Auditar bônus ${actor.name}`, resizable: true },
+        position: { width: 860 },
         content,
         buttons: [{ action: 'close', label: 'Fechar', default: true, callback: () => false }],
         rejectClose: false,

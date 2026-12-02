@@ -194,7 +194,7 @@ export async function openFormCreator({ actor, actorUuid } = {}) {
             : 'Nenhuma Respiração publicada neste módulo.');
         return null;
     }
-    const content = `<div class="na-form-creator">
+    const content = `<div class="na-form-creator na-breathing-form-creator">
         <section aria-label="Dados da forma">
             <header><h3>Dados da forma</h3><p>Ficha <strong>${escapeHtml(target.name)}</strong></p></header>
             <div class="na-form-grid">
@@ -225,7 +225,7 @@ export async function openFormCreator({ actor, actorUuid } = {}) {
         classes: ['na-form-creator-window', 'na-form-creator-editor'],
         window: { title: 'Criar Forma de Respiração', resizable: true },
         content,
-        position: { width: 720 },
+        position: { width: 960 },
         rejectClose: false,
         render: (_event, dialog) => {
             const form = dialog.element.querySelector('form');

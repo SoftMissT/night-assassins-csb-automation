@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+## v0.17.0 - 2026-12-01 - Habilidades com dano e correções de interface
+
+- **Ficha Slayer:** campos longos do cabeçalho quebram linha dentro da coluna, mantendo seletores acessíveis em janelas estreitas sem alterar o tamanho salvo do template.
+- **Criar Arma Especial:** formulário responsivo com blocos de dados, vínculo e despertar. Campos inválidos mantêm o diálogo aberto. Cancelar não importa o template. O template é resolvido para o destino confirmado, e a criação nos Itens do mundo usa a classe de Item do Foundry.
+- **Habilidades das armas especiais:** o botão da ficha exibe os registros existentes e permite cadastrar e editar habilidades nas armas do mundo e das fichas. Habilidades ofensivas aceitam fórmula, dano fixo, atributo, tipo e ação. O botão Rolar dano abre o diálogo de combate com os dados salvos. As técnicas oficiais aparecem para consulta, e o console Yamato mantém o uso automatizado.
+- **Chat de dano:** nomes de habilidades, componentes, alvos e motivos são exibidos como texto escapado.
+- **Validação:** 3.586 testes aprovados e revisão independente dos fluxos de dano. QA real pelo Playwright no Foundry 14.367 / CSB 6.1.2: criação na ficha e no mundo, persistência após recarregar, 7 de dano da habilidade + 5 de Ignição aplicados ao alvo, uma Ação Especial consumida e cancelamento sem gasto. Cabeçalho Slayer sem controles cortados em 1366 × 768 e em janela estreita de 1000 × 700; esta última gera o aviso esperado de resolução mínima do Foundry.
+
 ## v0.16.0 - 2026-11-29 - Pacto de Sangue 16:9, Alma da Lâmina na ficha e Yamato v3.0 (Kairen)
 
 - **Pacto de Sangue 16:9 e HUD GM:** cinemática híbrida 16:9 (`assets/media/pacto-de-sangue.mp4`, broadcast via socket com fallback para `prefers-reduced-motion`) e console GM 2 colunas (`openBloodPactRitualTool`), além de reorganização do Controle GM (`gm-tools.mjs`) em desktop.

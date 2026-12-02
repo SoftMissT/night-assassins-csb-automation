@@ -1462,6 +1462,19 @@
 .na-sheet .custom-system-entity {
     color: var(--na-ink);
 }
+/* Rótulos longos do cabeçalho não podem empurrar seletores para fora do painel. */
+.na-slayer-sheet .custom-system-customHeader .custom-system-field {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.na-slayer-sheet .custom-system-customHeader .custom-system-field > label {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.na-slayer-sheet .custom-system-customHeader .custom-system-field > :is(input, select) {
+    min-width: 0;
+    max-width: 100%;
+}
 .na-sheet nav.custom-tabs,
 .na-sheet .custom-tabs {
     margin: 6px 0 10px !important;

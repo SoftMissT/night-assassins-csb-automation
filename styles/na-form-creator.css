@@ -69,7 +69,7 @@
     font: 700 1rem/1 var(--form-text);
 }
 
-.na-form-creator-window .form-footer button:is([data-action='criar'], [data-action='continuar']) {
+.na-form-creator-window .form-footer button:is([data-action='criar'], [data-action='continuar'], [data-action='salvar']) {
     border-color: var(--form-gold);
     color: var(--form-field);
     background: var(--form-gold);

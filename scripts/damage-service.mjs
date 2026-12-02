@@ -2191,11 +2191,11 @@ export function buildDamageFlavor({
     const componentLines = components
         .map(
             (component) =>
-                `<div><strong>${component.label}</strong> ${labels(component.types)}: <strong>${component.subtotal}</strong></div>`
+                `<div><strong>${escape(component.label)}</strong> ${labels(component.types)}: <strong>${component.subtotal}</strong></div>`
         )
         .join('');
     const targetLine = appliedTargets.length
-        ? `<div>Aplicado em: ${appliedTargets.map((target) => `${target.name} (${Math.max(0, target.amount - target.wound)}${target.wound ? ` de dano + ${target.wound} de Ferida` : ''})`).join(', ')}</div>`
+        ? `<div>Aplicado em: ${appliedTargets.map((target) => `${escape(target.name)} (${Math.max(0, target.amount - target.wound)}${target.wound ? ` de dano + ${target.wound} de Ferida` : ''})`).join(', ')}</div>`
         : damageRequests.length
           ? '<div>Alvo solicitado, mas a ficha não foi atualizada.</div>'
           : '<div>Sem alvo marcado: nenhuma ficha foi atualizada.</div>';
@@ -2218,7 +2218,7 @@ export function buildDamageFlavor({
         woundTotal > 0 ? `<div>Ferida: <strong>${woundTotal}</strong> (separada do PDV)</div>` : '';
     // `na-damage-chat`: o CSS do módulo esconde as caixas de rolagem do core nesta mensagem
     // (o cartão já mostra cada entrada e o total; com dano fixo elas só repetiam o número).
-    return `<div class="na-damage-chat">${breathingLine}<div><strong>${nome}</strong>${pdrGasto ? ` · −${pdrGasto} PDR` : ''}</div>${reasons.length ? `<div>Status: ${reasons.join(' · ')}</div>` : ''}${componentLines}${critBanner}<hr><div style="${totalStyle}"><strong>Total: ${pdvTotal}</strong></div>${woundLine}${targetLine}</div>`;
+    return `<div class="na-damage-chat">${breathingLine}<div><strong>${escape(nome)}</strong>${pdrGasto ? ` · −${pdrGasto} PDR` : ''}</div>${reasons.length ? `<div>Status: ${reasons.map(escape).join(' · ')}</div>` : ''}${componentLines}${critBanner}<hr><div style="${totalStyle}"><strong>Total: ${pdvTotal}</strong></div>${woundLine}${targetLine}</div>`;
 }
 
 /**

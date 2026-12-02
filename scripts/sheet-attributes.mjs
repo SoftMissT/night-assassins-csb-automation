@@ -7,7 +7,7 @@ function readAttributeField(field) {
     const value =
         field && typeof field === 'object' ? field.value ?? field.current ?? field.raw : field;
     if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string' || !/\d/.test(value.replace(/<[^>]*>|&#160;/gi, ''))) return null;
+    if (typeof value !== 'string' || !/\d/.test(value.replace(/<|>/g, '').replace(/&#160;|&nbsp;/gi, ''))) return null;
     return parseAttributeValue(value);
 }
 

@@ -65,7 +65,7 @@ export function tickBlockingFlags(props = {}) {
 
 const ACTION_MAP = Object.freeze({ special: 'especial', unique: 'unica' });
 const TURN_ACTIONS = Object.freeze(new Set(['movimento', 'ataque', 'especial']));
-const ROUND_ACTIONS = Object.freeze(new Set(['unica', 'reacao', 'lendaria']));
+const ROUND_ACTIONS = Object.freeze(new Set(['unica', 'reacao']));
 
 export function canActiveRegenerate(level, props = {}, actionState = null) {
     const profile = oniRegenerationProfile(level);
@@ -143,10 +143,14 @@ export function buildAutomaticRegenerationPatch(level, vitality, currentCured) {
     });
 }
 
-export function bitePdkRecovery(currentPdk, currentRecovered) {
+/**
+ * Recuperação de PDK por mordida (Livro Base): 1/4 do dano causado, arredondado para cima.
+ */
+export function bitePdkRecovery(damageDealt, currentRecovered) {
+    const gain = Math.max(0, Math.ceil(Math.max(0, integer(damageDealt)) / 4));
     const accumulated = Math.max(0, integer(currentRecovered));
     return Object.freeze({
-        'system.props.pdk_oni_recuperado': accumulated + 1,
+        'system.props.pdk_oni_recuperado': accumulated + gain,
     });
 }
 

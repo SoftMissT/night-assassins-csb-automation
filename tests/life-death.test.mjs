@@ -128,19 +128,18 @@ test('Vida e Morte calcula PDV máximo abatendo Dano de Ferida', () => {
     assert.equal(slayerMaxPdv({ pdv_slayer_total_conta: 20, pdv_slayer_total: 0 }), 0);
 });
 
-test('Vida e Morte apresenta estado legível', () => {
+test('Vida e Morte apresenta estado legível (Vanilla)', () => {
     assert.equal(
-        formatLifeDeathSummary({ ...defaultLifeDeathState(), dying: true, deathMarks: 2 }),
-        'À Beira da Morte · 2/3 Marcas'
+        formatLifeDeathSummary({ ...defaultLifeDeathState(), dying: true }),
+        'Aguardando Teste de Morte (1d20 + VIT · CD 11)'
     );
     assert.equal(
         formatLifeDeathSummary({
             ...defaultLifeDeathState(),
             dying: true,
             stabilized: true,
-            deathMarks: 1,
         }),
-        'À Beira da Morte · Estabilizado · 1/3 Marcas'
+        'Desmaiado (aguardando cura)'
     );
     assert.equal(formatLifeDeathSummary({ ...defaultLifeDeathState(), dead: true }), 'Morto');
 });
@@ -169,8 +168,8 @@ test('Vida e Morte sanitiza nome do actor e motivo no ChatMessage contra XSS', a
     globalThis.Roll = {
         create: () => ({
             evaluate: async () => ({
-                total: 1,
-                dice: [{ results: [{ result: 1 }] }],
+                total: 12,
+                dice: [{ results: [{ result: 10 }] }],
                 toMessage: async () => {},
             }),
         }),
@@ -194,17 +193,18 @@ test('Vida e Morte sanitiza nome do actor e motivo no ChatMessage contra XSS', a
     };
 
     const { processDeathTest } = await import('../scripts/life-death-service.mjs');
-    await processDeathTest(maliciousActor, { force: true });
+    const res = await processDeathTest(maliciousActor, { force: true });
+    assert.equal(res.passed, true);
 
     assert.ok(chatMessages.length > 0);
-    const reviveMessage = chatMessages.find((m) => m.content.includes('voltou com'));
-    assert.ok(reviveMessage, 'Mensagem de revive deve ter sido gerada');
+    const passMessage = chatMessages.find((m) => m.content.includes('passou no Teste de Morte'));
+    assert.ok(passMessage, 'Mensagem de sucesso no Teste de Morte deve ter sido gerada');
     assert.ok(
-        !reviveMessage.content.includes('<script>'),
+        !passMessage.content.includes('<script>'),
         'Conteúdo do chat não deve conter tags <script> não escapadas'
     );
     assert.ok(
-        reviveMessage.content.includes('&lt;script&gt;alert(&#039;xss&#039;)&lt;/script&gt;'),
+        passMessage.content.includes('&lt;script&gt;alert(&#039;xss&#039;)&lt;/script&gt;'),
         'Nome do actor deve estar escapado em HTML'
     );
 });
@@ -247,63 +247,72 @@ test('Última Chance só evita a queda se o PDV após a cura ficar acima de zero
     }
 });
 
-test('reconcileActor dá +1 Marca a dano comum no chão', async () => {
+test('reconcileActor mata diretamente na segunda queda no mesmo combate (1 Teste por combate)', async () => {
     stubGlobals();
     const { actor, updates } = makeActor({
         pdv_slayer_dano_tomado: 20,
         vida_morte_slayer_dados: JSON.stringify({
             ...defaultLifeDeathState(),
-            dying: true,
-            lastDamage: 0,
+            fallsThisCombat: 1,
         }),
     });
     await reconcileActor(actor);
     const state = lastVidaMorte(updates);
-    assert.equal(state.dying, true);
-    assert.equal(state.deathMarks, 1);
+    assert.equal(state.dead, true);
 });
 
-test('reconcileActor leva a Dano crítico no chão à Determinação Final', async () => {
-    stubGlobals({ motive: '' });
+test('processDeathTest (Vanilla) falha abaixo de 11 e mata o Slayer', async () => {
+    stubGlobals();
+    globalThis.Roll = {
+        create: (formula) => {
+            assert.equal(formula, '1d20 + 2');
+            return {
+                evaluate: async () => ({
+                    total: 10,
+                    dice: [{ results: [{ result: 8 }] }],
+                    toMessage: async () => {},
+                }),
+            };
+        },
+    };
     const { actor, updates } = makeActor({
         pdv_slayer_dano_tomado: 20,
         vida_morte_slayer_dados: JSON.stringify({
             ...defaultLifeDeathState(),
             dying: true,
-            lastDamage: 0,
         }),
     });
-    await reconcileActor(actor, { naCritical: true });
-    const state = lastVidaMorte(updates);
-    assert.equal(state.dead, true);
+    const { processDeathTest } = await import('../scripts/life-death-service.mjs');
+    const res = await processDeathTest(actor, { force: true });
+    assert.equal(res.passed, false);
+    assert.equal(lastVidaMorte(updates).dead, true);
 });
 
-test('reconcileActor mata por Dano de Ferida zerando o máximo (Regra 11)', async () => {
-    stubGlobals({ action: 'die', reason: 'Ferida devastadora' });
+test('reconcileActor mata quando PDV máximo zera', async () => {
+    stubGlobals();
     const { actor, updates } = makeActor({ pdv_slayer_dano_ferida: 30 });
     await reconcileActor(actor);
     const state = lastVidaMorte(updates);
     assert.equal(state.dead, true);
-    assert.ok(chatMessages.some((m) => m.content.includes('Ferida devastadora')));
 });
 
-test('reconcileActor converte cura a 0 PDV em revive com Sem Reação e Desequilibrado', async () => {
+test('reconcileActor acorda o Slayer ao receber cura enquanto desmaiado (Vanilla sem exaustão Homebrew)', async () => {
     stubGlobals();
     const { actor, updates } = makeActor({
         pdv_slayer_dano_tomado: 15,
         vida_morte_slayer_dados: JSON.stringify({
             ...defaultLifeDeathState(),
             dying: true,
+            stabilized: true,
             lastDamage: 15,
         }),
     });
     await reconcileActor(actor);
     const state = lastVidaMorte(updates);
     assert.equal(state.dying, false);
+    assert.equal(state.stabilized, false);
     const status = lastStatus(updates);
-    assert.ok(status.active.includes('sem_reacao'));
-    assert.ok(status.active.includes('desequilibrado'));
-    assert.equal(status.exhaustion, 1);
+    assert.equal(status.exhaustion, 0);
 });
 
 test('reconcileActor grava o snapshot de dano comum sem re-renderizar a ficha', async () => {

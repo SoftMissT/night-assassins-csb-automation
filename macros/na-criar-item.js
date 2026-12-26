@@ -1,7 +1,6 @@
 // Night Assassins Criar Item
 (async () => {
-    if (!game.user?.isGM)
-        return ui.notifications.warn('O criador de Itens é exclusivo do GM.');
+    if (!game.user?.isGM) return ui.notifications.warn('O criador de Itens é exclusivo do GM.');
 
     const automation = game.modules.get('night-assassins-csb-automation');
     if (!automation?.active || typeof automation.api?.openGenericItemCreator !== 'function') {

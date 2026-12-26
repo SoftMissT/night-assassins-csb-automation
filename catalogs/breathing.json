@@ -1146,17 +1146,6 @@
             "flags": {}
         },
         {
-            "_id": "12edd0d7e143deed",
-            "_key": "!folders!12edd0d7e143deed",
-            "name": "Respiração da Ameixeira",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 100000,
-            "color": null,
-            "flags": {}
-        },
-        {
             "_id": "ee9da54b7b744763",
             "_key": "!folders!ee9da54b7b744763",
             "name": "Respiração do Amor",
@@ -1267,17 +1256,6 @@
             "flags": {}
         },
         {
-            "_id": "2e45f96f7af573fd",
-            "_key": "!folders!2e45f96f7af573fd",
-            "name": "Respiração das Estrelas",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 1200000,
-            "color": null,
-            "flags": {}
-        },
-        {
             "_id": "1201663b79ac7ab4",
             "_key": "!folders!1201663b79ac7ab4",
             "name": "Respiração das Flores",
@@ -1344,17 +1322,6 @@
             "flags": {}
         },
         {
-            "_id": "76802a859280f12f",
-            "_key": "!folders!76802a859280f12f",
-            "name": "Respiração do Macaco",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 1900000,
-            "color": null,
-            "flags": {}
-        },
-        {
             "_id": "0998eafdf45d86fc",
             "_key": "!folders!0998eafdf45d86fc",
             "name": "Respiração da Madeira",
@@ -1395,17 +1362,6 @@
             "folder": null,
             "sorting": "a",
             "sort": 2300000,
-            "color": null,
-            "flags": {}
-        },
-        {
-            "_id": "6c67e38a331bfbb6",
-            "_key": "!folders!6c67e38a331bfbb6",
-            "name": "Respiração da Nevasca",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 2400000,
             "color": null,
             "flags": {}
         },
@@ -1509,17 +1465,6 @@
             "flags": {}
         },
         {
-            "_id": "0b40ad5f1c68fa29",
-            "_key": "!folders!0b40ad5f1c68fa29",
-            "name": "Respiração da Tartaruga",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 3400000,
-            "color": null,
-            "flags": {}
-        },
-        {
             "_id": "3ec7d3ce1871bae8",
             "_key": "!folders!3ec7d3ce1871bae8",
             "name": "Respiração do Tempo",
@@ -1542,28 +1487,6 @@
             "flags": {}
         },
         {
-            "_id": "1b394699a96ba3b7",
-            "_key": "!folders!1b394699a96ba3b7",
-            "name": "Respiração da Tinta",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 3700000,
-            "color": null,
-            "flags": {}
-        },
-        {
-            "_id": "717229f4ab348101",
-            "_key": "!folders!717229f4ab348101",
-            "name": "Respiração da Tormenta",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 3800000,
-            "color": null,
-            "flags": {}
-        },
-        {
             "_id": "9a87078963d166f0",
             "_key": "!folders!9a87078963d166f0",
             "name": "Respiração do Trovão",
@@ -1571,17 +1494,6 @@
             "folder": null,
             "sorting": "a",
             "sort": 3900000,
-            "color": null,
-            "flags": {}
-        },
-        {
-            "_id": "37b8c367fb6ff0d5",
-            "_key": "!folders!37b8c367fb6ff0d5",
-            "name": "Respiração do Tubarão",
-            "type": "Item",
-            "folder": null,
-            "sorting": "a",
-            "sort": 4000000,
             "color": null,
             "flags": {}
         },
@@ -5986,38 +5898,38 @@
                     "tipo_manobra": "Única",
                     "tipo_dano_base": "cortante",
                     "nivel_req": 1,
-                    "descricao": "**Shichi no Kata - Kien Banshō 「七ノ型・気炎万象」**\n\n**Tipo de Manobra:** Única\n\nO praticante ergue sua arma acima da cabeça, concentrando as chamas em um único ponto. Em seguida, avança contra o inimigo e desfere um poderoso corte vertical descendente, capaz de romper sua postura e lançá-lo ao chão.\n\nAo ativar a técnica, recebe **6 Pontos de Esquentar na arma**. Caso acerte, o inimigo recebe **2 Pontos de Esquentar adicionais**.\n\nA técnica fortalece o próximo **Ataque Padrão realizado neste turno**, acrescentando o dano indicado e permitindo avançar até a distância correspondente ao Nível de Respiração.\n\n**Nível 1 -** Avança até 3m e acrescenta 2d10 de Dano Cortante ao ataque. Caso acerte, o inimigo deverá realizar um teste de VIT para evitar Derrubado. **3 PDR.**\n**Nível 2 -** O dano adicional aumenta para 3d10, e o avanço máximo passa para 4,5m. **4 PDR.**\n**Nível 3 -** O dano adicional aumenta para 4d10, e o avanço máximo passa para 6m. **6 PDR.**\n**Nível 4 -** O dano adicional aumenta para 5d10, e o avanço máximo passa para 7,5m. **7 PDR.**\n\n**Impacto Descendente:** Caso o ataque acerte, o inimigo deverá realizar um teste de VIT contra a seguinte dificuldade:\n\n**CD = 8 + FOR + metade do Nível de Personagem do praticante, arredondada para baixo.**\n\n**Sucesso -** O inimigo recebe o dano normalmente, mas permanece de pé.\n\n**Falha -** O inimigo recebe o dano e fica Derrubado.\n\n**Execução:** Universo Flamejante consome uma Ação Única para fortalecer o ataque, mas o praticante ainda deverá utilizar sua Ação de Ataque para executar o corte.\n\nO avanço faz parte do golpe, não consome Ação de Movimento adicional e respeita obstáculos e Ataques de Oportunidade. A técnica não concede um ataque extra. Caso nenhum Ataque Padrão seja realizado até o final do turno, seu efeito ofensivo será perdido. O dano adicional é aplicado somente a um ataque e não poderá ser transferido para outra Técnica de Ataque. Todos os benefícios do 3º Estilo, Esquentar, continuam funcionando normalmente.",
+                    "descricao": "**Shichi no Kata - Kien Banshō 「七ノ型・気炎万象」**\n\n**Tipo de Manobra:** Única\n\nO praticante ergue sua arma acima da cabeça, concentrando as chamas em um único ponto. Em seguida, avança contra o inimigo e desfere um poderoso corte vertical descendente, capaz de romper sua postura e lançá-lo ao chão. Ao ativar a técnica, recebe **5 Pontos de Fogo Fátuo na arma**. Caso acerte, o inimigo recebe **7 Pontos de Brasas Ardentes**, incluindo o ponto normal da passiva Esquentar.\n\nA técnica fortalece o próximo Ataque Padrão realizado neste turno, acrescentando o dano indicado e permitindo avançar até a distância correspondente ao Nível de Respiração.\n\n**Nível 1 -** Avança até **3 metros** e acrescenta **2d10 de Dano Cortante** ao ataque. Caso acerte, o inimigo deverá realizar um teste de VIT para evitar Derrubado. **3 PDR.**\n**Nível 2 -** O dano adicional aumenta para **3d10**, e o avanço máximo passa para **4,5 metros**. **4 PDR.**\n**Nível 3 -** O dano adicional aumenta para **4d10**, e o avanço máximo passa para **6 metros**. **6 PDR.**\n**Nível 4 -** O dano adicional aumenta para **5d10**, e o avanço máximo passa para **7,5 metros**. **7 PDR.**\n\n**Impacto Descendente:** Caso o ataque acerte, o inimigo deverá realizar um teste de VIT contra a seguinte dificuldade:\n\n**CD = 8 + FOR + metade do Nível de Personagem do praticante, arredondada para baixo.** **Sucesso -** O inimigo recebe o dano normalmente, mas permanece de pé. **Falha -** O inimigo recebe o dano e fica Derrubado.\n\n**Execução:** Universo Flamejante consome uma Ação Única para fortalecer o ataque, mas o praticante ainda deverá utilizar sua Ação de Ataque para executar o corte.\n\nO avanço faz parte do golpe, não consome Ação de Movimento adicional e respeita obstáculos e Ataques de Oportunidade. A técnica não concede um ataque extra. Caso nenhum Ataque Padrão seja realizado até o final do turno, seu efeito ofensivo será perdido. O dano adicional é aplicado somente a um ataque e não poderá ser transferido para outra Técnica de Ataque. Todos os benefícios do 3º Estilo, Esquentar, continuam funcionando normalmente.",
                     "tem_requisito": 0,
                     "requisito_texto": "",
                     "gatilho_texto": "Próximo Ataque Padrão do praticante no mesmo turno.",
                     "combo_texto": "",
-                    "notas_texto": "Regra revisada pelo operador em 2026-11-18.",
+                    "notas_texto": "Regra atualizada pelo operador em 2026-12-26.",
                     "sinergias_texto": "",
                     "tem_nvl1": 1,
                     "nvl1_custo": 3,
                     "nvl1_dano": "2d10",
-                    "nvl1_efeito": "Avança até 3 m e acrescenta 2d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 2 Pontos de Esquentar adicionais e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
+                    "nvl1_efeito": "Avança até 3 m e acrescenta 2d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 7 Pontos de Brasas Ardentes (incluindo o ponto normal da passiva Esquentar) e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
                     "nvl1_status": "",
                     "nvl1_buff": "",
                     "nvl1_tipos_dano": "cortante",
                     "tem_nvl2": 1,
                     "nvl2_custo": 4,
                     "nvl2_dano": "3d10",
-                    "nvl2_efeito": "Avança até 4,5 m e acrescenta 3d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 2 Pontos de Esquentar adicionais e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
+                    "nvl2_efeito": "Avança até 4,5 m e acrescenta 3d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 7 Pontos de Brasas Ardentes (incluindo o ponto normal da passiva Esquentar) e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
                     "nvl2_status": "",
                     "nvl2_buff": "",
                     "nvl2_tipos_dano": "cortante",
                     "tem_nvl3": 1,
                     "nvl3_custo": 6,
                     "nvl3_dano": "4d10",
-                    "nvl3_efeito": "Avança até 6 m e acrescenta 4d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 2 Pontos de Esquentar adicionais e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
+                    "nvl3_efeito": "Avança até 6 m e acrescenta 4d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 7 Pontos de Brasas Ardentes (incluindo o ponto normal da passiva Esquentar) e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
                     "nvl3_status": "",
                     "nvl3_buff": "",
                     "nvl3_tipos_dano": "cortante",
                     "tem_nvl4": 1,
                     "nvl4_custo": 7,
                     "nvl4_dano": "5d10",
-                    "nvl4_efeito": "Avança até 7,5 m e acrescenta 5d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 2 Pontos de Esquentar adicionais e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
+                    "nvl4_efeito": "Avança até 7,5 m e acrescenta 5d10 de Dano Cortante ao próximo Ataque Padrão neste turno. Se acertar, o inimigo recebe 7 Pontos de Brasas Ardentes (incluindo o ponto normal da passiva Esquentar) e testa VIT contra CD 8 + FOR + metade do nível do personagem, arredondada para baixo, para evitar Derrubado.",
                     "nvl4_status": "",
                     "nvl4_buff": "",
                     "nvl4_tipos_dano": "cortante",

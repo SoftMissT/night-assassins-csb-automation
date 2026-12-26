@@ -2,6 +2,13 @@
 
 ## Não lançado
 
+## v0.18.0 - 2026-12-26 - Alinhamento Oficial V25.1, Marca do Caçador v8.1 e Contraste das Fichas
+
+- **Marca do Caçador v8.1 (`data/Marca do Cacador v8.1.md`):** regra única canônica a partir do nível 12 (`1d20 + FDV`, CD 18 normal / 16 Descendente Perdido / 14 Marca do Destino / automático Nascido Marcado), Atributo da Cicatriz, Ressonância da Marca, Corpo Marcado (`+2/+1/+1`) e Corpo Perfeito (`+3/+2/+1`), Crítico Marcado contra Onis (`19–20` / `18–20`), Frequência Cardíaca Elevada (1×/combate), Corte de Ruptura (`2d12`) / Corte Perfeito (`3d12`) após crítico por 4 PDR, Reflexo Marcado (Vantagem em 1 Defesa/rodada) e preço ao encerrar (`+2 Exaustão + 2d6` Dano Necrótico Irredutível ou `+1 Exaustão` para Nascido Marcado).
+- **Sistema Oficial V25.1:** alinhamento das 7 Respirações oficiais (Água, Chamas com 7º Estilo *Universo Flamejante*, Vento com *Tufão Idaten* / *Ventania* / *Garras*, Eclipse, Névoa, Som, Raposa), 8 Tipos de Ação oficiais, progressão e combate de Onis (N1–N12, Regeneração, recuperação de PDK em mordida), críticos de ataque/defesa (20 natural e 1 natural), remoção de Manobras de Combate e limpeza do criador de armas (`macros/na-criar-arma.js`).
+- **Interface e Contraste:** ajuste de contraste em `styles/na-csb-automation.css` (`FOR`, `SAB`, rótulos e `PDK`) com 0 elementos abaixo de 3.5:1 no DOM.
+- **Validação:** `3263/3263` testes unitários aprovados em `498` suítes (`node --test`); cliques reais na UI do Foundry v14 (`14.371` / CSB `6.1.2`) aprovados com `0` erros no console.
+
 ## v0.17.0 - 2026-12-01 - Habilidades com dano e correções de interface
 
 - **Diálogos para desktop:** criadores, editor de habilidades, auditoria de bônus e ferramentas de diagnóstico usam janelas amplas, campos agrupados em colunas e áreas de texto maiores. Item genérico separa Efeito e História; habilidades separam descrição e dano; a Yamato mantém duas colunas de cartões no desktop. Tabelas, foco e rodapés recebem estilos próprios. Cancelar os criadores encerra o fluxo sem criar ou importar itens.

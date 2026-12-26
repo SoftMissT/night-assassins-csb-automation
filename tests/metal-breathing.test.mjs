@@ -2,25 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { METAL_FORMS, METAL_HAMMER_PASSIVE } from '../scripts/metal-breathing-data.mjs';
 
-it('a versão da Respiração muda Forjado e restringe a Batida de Martelo', () => {
-    const previousGame = globalThis.game;
-    try {
-        for (const respiracao of ['vanilla', 'homebrew']) {
-            globalThis.game = { settings: { get: (_module, key) => key === 'rulesSelection'
-                ? JSON.stringify({ respiracao, metal: respiracao === 'vanilla' ? 'homebrew' : 'vanilla' })
-                : undefined } };
-            const forged = buildMetalBreathingPlan('metal_06', 1);
-            const hammer = buildMetalBreathingPlan('metal_07', 4);
-            assert.equal(forged.cost, 4);
-            assert.deepEqual(forged.actions, [respiracao === 'vanilla' ? 'ataque' : 'especial']);
-            assert.equal(hammer.ok, respiracao === 'homebrew');
-            if (hammer.ok) {
-                assert.equal(hammer.cost, 6);
-                assert.equal(hammer.selected.damage, '5d8 + @for');
-                assert.equal(hammer.selected.proneBonus, 2);
-            }
-        }
-    } finally { globalThis.game = previousGame; }
+it('Forjado é Ação de Ataque e Batida de Martelo Homebrew está bloqueada em Vanilla estrito', () => {
+    const forged = buildMetalBreathingPlan('metal_06', 1);
+    const hammer = buildMetalBreathingPlan('metal_07', 4);
+    assert.equal(forged.cost, 4);
+    assert.deepEqual(forged.actions, ['ataque']);
+    assert.equal(hammer.ok, false);
 });
 import {
     buildMetalBreathingPlan,

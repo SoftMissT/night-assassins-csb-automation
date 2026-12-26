@@ -10,7 +10,6 @@
 
 const KIND_BY_TEMPLATE_ID = new Map([
     ['naweapontpl00001', 'arma'],
-    ['naspecialweapontpl00001', 'especial'],
     ['nabreathtpl00001', 'forma'],
     ['nakekkijutsutpl001', 'kekki'],
 ]);
@@ -38,7 +37,7 @@ function slug(value) {
 
 /**
  * @param {Item|object} item
- * @returns {'arma'|'especial'|'forma'|'kekki'|null}
+ * @returns {'arma'|'forma'|'kekki'|null}
  */
 export function itemSheetKind(item) {
     if (!item) return null;
@@ -49,7 +48,6 @@ export function itemSheetKind(item) {
     if (Object.keys(props).some((key) => key.startsWith('kekki_'))) return 'kekki';
     if (props.inventario_categoria === 'respiracao' || (props.respiracao_nome && props.forma_id))
         return 'forma';
-    if (slug(props.arma_categoria) === 'especial') return 'especial';
     if (
         props.arma_nome !== undefined ||
         props.arma_dano_fixo !== undefined ||

@@ -42,7 +42,7 @@ describe('oni-template', () => {
             '${pdv_oni_nvl3+(vit_oni_nvl4+pdv_oni_ganho_nvl4+origem_oni_pdv_val)}$',
             '${pdv_oni_nvl4+(vit_oni_nvl4+pdv_oni_ganho_nvl5+origem_oni_pdv_val)}$',
             '${pdv_oni_nvl5+(vit_oni_nvl6+pdv_oni_ganho_nvl6+origem_oni_pdv_val)}$',
-            '${pdv_oni_nvl6+(vit_oni_nvl6+pdv_oni_ganho_nvl6+origem_oni_pdv_val)}$',
+            '${pdv_oni_nvl6+(vit_oni_nvl6+pdv_oni_ganho_nvl7+origem_oni_pdv_val)}$',
             '${pdv_oni_nvl7+(vit_oni_nvl8+pdv_oni_ganho_nvl8+origem_oni_pdv_val)}$',
             '${pdv_oni_nvl8+(vit_oni_nvl8+pdv_oni_ganho_nvl9+origem_oni_pdv_val)}$',
             '${pdv_oni_nvl9+(vit_oni_nvl8+pdv_oni_ganho_nvl10+origem_oni_pdv_val)}$',
@@ -215,23 +215,59 @@ describe('oni-template', () => {
     });
 
     it('usa camadas de origem (fixo) com valores oficiais auditados', () => {
-        const migrated = migrateOniTemplate(source);
-        const hidden = new Map(migrated.system.hidden.map((entry) => [entry.name, entry.value]));
+        const hidden = new Map(source.system.hidden.map((entry) => [entry.name, entry.value]));
         for (const name of ['origem_oni_pdv_val', 'origem_oni_pdk_val']) {
             assert.ok(hidden.get(name), `${name} deve existir`);
         }
         const pdvVal = hidden.get('origem_oni_pdv_val');
         assert.match(pdvVal, /switchCase/);
-        assert.match(pdvVal, /'origem_oni_transfigurado',\s*\n\s*24,/);
-        assert.match(pdvVal, /'origem_oni_chama_negra',\s*\n\s*20,/);
-        assert.match(pdvVal, /'origem_oni_corte_palida',\s*\n\s*18,/);
-        assert.match(pdvVal, /'origem_oni_exterminador_corrompido',.*30\+\(vit_oni_nvl1\*3\)/s);
+        assert.match(pdvVal, /'origem_oni_passado_triste',\s*\n\s*22,/);
+        assert.match(pdvVal, /'origem_oni_personalidade_maligna',\s*\n\s*16,/);
+        assert.match(pdvVal, /'origem_oni_exterminador_corrompido',\s*\n\s*18,/);
+        assert.doesNotMatch(pdvVal, /oni_nivel_na_queda|30\+\(vit_oni_nvl1\*3\)/);
+        assert.doesNotMatch(
+            pdvVal,
+            /'origem_oni_transfigurado'|'origem_oni_chama_negra'|'origem_oni_corte_palida'|'origem_oni_comum'/
+        );
         const pdkVal = hidden.get('origem_oni_pdk_val');
         assert.match(pdkVal, /switchCase/);
-        assert.match(pdkVal, /'origem_oni_tela_do_submundo',\s*\n\s*20,/);
-        assert.match(pdkVal, /'origem_oni_mare_negra',\s*\n\s*17,/);
-        assert.match(pdkVal, /'origem_oni_raiz_podre',\s*\n\s*16,/);
+        assert.match(pdkVal, /'origem_oni_exterminador_corrompido',\s*\n\s*3,/);
         assert.match(pdkVal, /'origem_oni_adepto_das_trevas',\s*\n\s*4,/);
+        assert.doesNotMatch(pdkVal, /oni_pdr_maximo_antes_queda/);
+        assert.doesNotMatch(pdkVal, /'origem_oni_tela_do_submundo'|'origem_oni_mare_negra'|'origem_oni_raiz_podre'/);
+    });
+
+    it('dropdowns de Origem e Especialização expõem só as opções oficiais', () => {
+        const all = [];
+        (function walk(node) {
+            if (Array.isArray(node)) return node.forEach(walk);
+            if (!node || typeof node !== 'object') return;
+            if (node.key) all.push(node);
+            Object.values(node).forEach(walk);
+        })(source.system);
+        const origem = all.find((node) => node.key === 'origem_oni_dropdown');
+        assert.deepEqual(
+            origem.options.map(({ key }) => key),
+            [
+                'origem_oni_escolha',
+                'origem_oni_passado_triste',
+                'origem_oni_personalidade_maligna',
+                'origem_oni_rastreador_de_sangue',
+                'origem_oni_genio_do_mal',
+                'origem_oni_exterminador_corrompido',
+                'origem_oni_adepto_das_trevas',
+            ]
+        );
+        const esp = all.find((node) => node.key === 'oni_especializacao_id');
+        assert.deepEqual(
+            esp.options.map(({ key }) => key),
+            [
+                'oni_especializacao_escolha',
+                'oni_especializacao_titan',
+                'oni_especializacao_toxico',
+                'oni_especializacao_mestre_recuperacao',
+            ]
+        );
     });
 
     it('remove placeholders vazios e preserva somente fórmulas CSB válidas', () => {

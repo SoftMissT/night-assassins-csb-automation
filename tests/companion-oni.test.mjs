@@ -100,23 +100,6 @@ test('Vanilla mantém guarda base, sem penalidade no Rank B nem penalidade futur
     }), null);
 });
 
-test('Guarda Vinculada penaliza um só Acerto e Resistência Elemental reduz apenas o dano do seu tipo', async t => {
-    const { slayer, oni, attacker } = setup(t, { level: 8 });
-    assert.equal(companionResistance(oni), 'fogo');
-    await offerCompanionInterception(slayer, {
-        attackerUuid: attacker.uuid, dc: 20, rollDefense: async () => ({ success: true }),
-    });
-    const applied = await applyOniDamage(oni, 11, {
-        isAttack: true, hostile: true, sourceActorUuid: attacker.uuid, companionSlayerUuid: slayer.uuid,
-        components: [{ subtotal: 5, types: ['fogo'] }, { subtotal: 6, types: ['cortante'] }],
-    });
-    assert.equal(applied.appliedDamage, 8);
-    const key = companionGuardKey(attacker, slayer);
-    assert.ok(key);
-    await consumeCompanionGuard(attacker, slayer, key);
-    assert.equal(companionGuardKey(attacker, slayer), '');
-});
-
 test('distância, barreira, permissões e cancelamento impedem cobrança da interceptação', async t => {
     const { slayer, oni, attacker, tokens } = setup(t, { owner: false, gm: false });
     const options = { attackerUuid: attacker.uuid, dc: 17, rollDefense: assert.fail };
@@ -168,57 +151,4 @@ test('Oni com token desvinculado gasta os recursos do token e não da ficha base
     assert.equal(result.oni, tokenActor);
     assert.equal(props.pdk_oni_gasto_valor, 2);
     assert.equal(oni.system.props.pdk_oni_gasto_valor, 0);
-});
-
-test('Ataque Coordenado exige o mesmo alvo antes do novo turno do Oni e gasta a Abertura uma vez', async t => {
-    const { slayer, oni, attacker, combat } = setup(t, { level: 12 });
-    const { DialogV2 } = foundry.applications.api;
-    let prompts = 0;
-    DialogV2.wait = async () => { prompts++; return { mode: 'opening' }; };
-    await registerCoordinatedHit(slayer, attacker, { breathing: true });
-    assert.equal(prompts, 0);
-    await registerCoordinatedHit(oni, attacker);
-    combat.round += 1;
-    await registerCoordinatedHit(slayer, attacker, { breathing: true });
-    assert.equal(prompts, 0, 'O primeiro acerto expirou no turno do Oni');
-    await registerCoordinatedHit(oni, attacker);
-    await registerCoordinatedHit(slayer, attacker, { breathing: false });
-    assert.equal(prompts, 0);
-    await registerCoordinatedHit(slayer, attacker, { breathing: true });
-    await registerCoordinatedHit(slayer, attacker, { breathing: true });
-    assert.equal(prompts, 1);
-    const opening = pendingCompanionCoordination('opening', oni, attacker.uuid);
-    assert.ok(opening);
-    assert.equal(pendingCompanionCoordination('opening', oni, 'Actor.other'), '');
-    await consumeCompanionCoordination(oni, opening);
-    assert.equal(pendingCompanionCoordination('opening', oni, attacker.uuid), '');
-});
-
-test('Rastro de Sangue estende o efeito selecionado uma vez e preserva a marca na leitura', async t => {
-    const { slayer, oni, attacker, combat } = setup(t, { level: 12 });
-    const { DialogV2 } = foundry.applications.api;
-    attacker.system.props.status_slayer_dados = JSON.stringify({
-        active: ['sangramento'], effects: { sangramento: { damageFormula: '1d4', remainingTurns: 2 } },
-    });
-    DialogV2.wait = async config => {
-        assert.ok(config.buttons.some(button => button.action === 'trail'));
-        return { mode: 'trail', effect: 'sangramento' };
-    };
-    await registerCoordinatedHit(oni, attacker);
-    await registerCoordinatedHit(slayer, attacker, { breathing: true });
-    const read = () => parseStatusState(attacker.system.props.status_slayer_dados).effects.sangramento;
-    assert.equal(read().remainingTurns, 3);
-    assert.equal(read().companionExtended, true);
-    combat.round += 1;
-    DialogV2.wait = async config => {
-        assert.ok(config.buttons.every(button => button.action !== 'trail'));
-        return { mode: 'pressure' };
-    };
-    await registerCoordinatedHit(oni, attacker);
-    await registerCoordinatedHit(slayer, attacker, { breathing: true });
-    const pressure = pendingCompanionCoordination('pressure', attacker, slayer.uuid);
-    assert.ok(pressure);
-    assert.equal(pendingCompanionCoordination('pressure', attacker, 'Actor.outro'), '');
-    await consumeCompanionCoordination(attacker, pressure);
-    assert.equal(pendingCompanionCoordination('pressure', attacker, oni.uuid), '');
 });

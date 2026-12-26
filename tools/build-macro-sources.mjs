@@ -146,12 +146,6 @@ const macros = [
         icon: 'items/na-Generic_Item_icon.svg',
     },
     {
-        id: 'NACriarArmaEsp01',
-        file: 'na-criar-arma-especial.js',
-        name: 'Night Assassins Criar Arma Especial',
-        icon: 'items/na_Slayer_Weapon_icon.webp',
-    },
-    {
         id: 'NAAtualizaFicha1',
         file: 'na-atualizar-fichas.js',
         name: 'Night Assassins Atualizar Fichas',

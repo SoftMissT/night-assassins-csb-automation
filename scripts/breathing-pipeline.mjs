@@ -282,7 +282,7 @@ export async function runCanonicalBreathingForm({
         if (!committed.ok) return committed;
     }
 
-    const primitivesRun = attackLike && !form.semAcerto ? attackHits > 0 : true;
+    const primitivesRun = dados.dano && attackLike && !form.semAcerto ? attackHits > 0 : true;
     if (primitivesRun) {
         const targets = runtime.resolveCardTargets?.() ?? [];
         await runLevelPrimitives({

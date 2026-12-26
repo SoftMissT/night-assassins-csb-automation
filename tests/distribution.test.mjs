@@ -6,22 +6,14 @@ import { runInNewContext } from 'node:vm';
 import { registerSettings, SETTINGS } from '../scripts/settings.mjs';
 
 describe('module distribution', () => {
-    it('carrega o CSS de Regras da Mesa pelo manifesto', async () => {
-        const manifest = JSON.parse(await readFile(new URL('../module.json', import.meta.url), 'utf8'));
-        const stylesheet = 'styles/na-regras-da-mesa.css';
-        assert.ok(manifest.styles.includes(stylesheet));
-        const css = await readFile(new URL(`../${stylesheet}`, import.meta.url), 'utf8');
-        assert.match(css, /\.application\.na-table-rules-window\s*\{/u);
-    });
-
-    it('oculta a moldura do armazenamento de regras no editor CSB', async () => {
-        const css = await readFile(new URL('../styles/na-regras-da-mesa.css', import.meta.url), 'utf8');
-        assert.match(css, /\.custom-system\s+\.custom-system-editable-panel:has\(>\s*\.custom-system-edit-na_rule_selection_storage\)\s*\{\s*display:\s*none;/u);
-    });
-
-    it('declara Dice So Nice como dependência obrigatória', async () => {
+    it('declara Dice So Nice como dependência obrigatória e compatibilidade 14 até 14.999', async () => {
         const manifest = JSON.parse(await readFile(new URL('../module.json', import.meta.url), 'utf8'));
         assert.ok(manifest.relationships?.requires?.some((entry) => entry.id === 'dice-so-nice'));
+        assert.deepEqual(manifest.compatibility, {
+            minimum: '14',
+            verified: '14.999',
+            maximum: '14.999',
+        });
     });
 
     it('declara o Compendium de macros no manifesto', async () => {
@@ -322,7 +314,6 @@ describe('module settings', () => {
         assert.deepEqual(
             registrations.map(({ key }) => key),
             [
-                SETTINGS.rulesSelection,
                 SETTINGS.templateSyncVersion,
                 SETTINGS.rulesProfile,
                 SETTINGS.enableSheetAutomation,
@@ -333,11 +324,10 @@ describe('module settings', () => {
             ]
         );
         assert.ok(registrations.every(({ config }) => config.scope === 'world'));
-        assert.equal(registrations[0].config.config, false);
-        assert.equal(registrations[0].config.requiresReload, true);
-        assert.equal(registrations[1].config.config, false, 'versão sincronizada dos templates fica oculta');
-        assert.equal(registrations[2].config.config, false);
-        assert.ok(registrations.slice(3, -1).every(({ config }) => config.config));
+        assert.equal(registrations[0].config.config, false, 'versão sincronizada dos templates fica oculta');
+        assert.equal(registrations[1].config.config, false);
+        assert.equal(registrations[1].config.requiresReload, true);
+        assert.ok(registrations.slice(2, -1).every(({ config }) => config.config));
         assert.deepEqual(registrations.at(-1).config, {
             scope: 'world',
             config: false,

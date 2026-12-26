@@ -35,7 +35,7 @@ async function oniUpdateHandler(actor, changes, options, userId) {
     if (!actor?.isOwner) return;
     if (actorKind(actor) !== 'oni') return;
 
-    const rawLevel = changedProp(changes, 'nvl_pj');
+    const rawLevel = changedProp(changes, 'nvl_pj') ?? changedProp(changes, 'nvl_oni');
     if (rawLevel === undefined) return;
 
     const level = parseLevel(rawLevel);

@@ -47,74 +47,6 @@ describe('Respiração da Névoa — dados', () => {
     });
 });
 
-describe('Respiração da Névoa — estado dos Padrões (earned x benefitAvailable)', () => {
-    it('normaliza estado legado (booleano) sem quebrar Actors existentes', () => {
-        const legacy = normalizeMistBreathingState({ patterns: { cyclone: true, stigma: false } });
-        assert.deepEqual(legacy.patterns.cyclone, {
-            earned: true,
-            benefitAvailable: true,
-            turnsRemaining: 1,
-        });
-        assert.equal(legacy.patterns.stigma.earned, false);
-        assert.equal(legacy.patterns.reflection.earned, false);
-    });
-
-    it('normaliza estado ausente/corrompido para o schema vazio', () => {
-        assert.equal(normalizeMistBreathingState(undefined).patterns.cyclone.earned, false);
-        assert.equal(
-            normalizeMistBreathingState('{ isso não é JSON').patterns.cyclone.earned,
-            false
-        );
-        assert.equal(normalizeMistBreathingState(null).version, 1);
-    });
-
-    it('grantMistPattern marca earned E benefitAvailable; consumeMistPatternBenefit preserva earned', () => {
-        let state = grantMistPattern({}, 'cyclone');
-        assert.deepEqual(state.patterns.cyclone, {
-            earned: true,
-            benefitAvailable: true,
-            turnsRemaining: 1,
-        });
-        state = consumeMistPatternBenefit(state, 'cyclone');
-        assert.equal(
-            state.patterns.cyclone.earned,
-            true,
-            'earned nunca é apagado ao consumir o benefício'
-        );
-        assert.equal(state.patterns.cyclone.benefitAvailable, false);
-        // Consumir de novo (sem benefício disponível) é no-op seguro.
-        const again = consumeMistPatternBenefit(state, 'cyclone');
-        assert.equal(again.patterns.cyclone.earned, true);
-    });
-
-    it('mistPatternCount conta earned, não benefitAvailable', () => {
-        let state = grantMistPattern({}, 'cyclone');
-        state = consumeMistPatternBenefit(state, 'cyclone');
-        assert.equal(
-            mistPatternCount(state),
-            1,
-            'benefício gasto não reduz a contagem de Padrões conquistados'
-        );
-    });
-
-    it('os três Padrões coexistem de forma independente (não se sobrescrevem)', () => {
-        let state = {};
-        state = grantMistPattern(state, 'cyclone');
-        state = grantMistPattern(state, 'stigma');
-        state = grantMistPattern(state, 'reflection');
-        assert.equal(mistPatternCount(state), 3);
-        state = consumeMistPatternBenefit(state, 'stigma');
-        assert.equal(state.patterns.cyclone.benefitAvailable, true);
-        assert.equal(state.patterns.stigma.benefitAvailable, false);
-        assert.equal(state.patterns.reflection.benefitAvailable, true);
-        assert.equal(
-            mistPatternCount(state),
-            3,
-            'consumir o benefício de um Padrão não afeta os outros dois'
-        );
-    });
-});
-
 describe('1ª Forma — Céu Suspenso', () => {
     it('prepara bônus de SAB escalável para um único contato de ataque padrão', () => {
         const plan = buildMistBreathingPlan('nevoa_01', 4, props);
@@ -179,52 +111,6 @@ describe('2ª Forma — Névoa de Oito Camadas', () => {
         });
     }
 
-    it('Combo B: 5/5 acertos concede Ciclone da Névoa (earned + benefício), Padrão permanece após o uso', () => {
-        const plan = buildMistBreathingPlan('nevoa_02', 3, props);
-        const four = resolveEightLayersResult(plan.state, 4);
-        assert.equal(mistPatternCount(four.state), 0, '4/5 acertos não concede Ciclone');
-        const five = resolveEightLayersResult(plan.state, 5);
-        assert.equal(five.state.patterns.cyclone.earned, true);
-        assert.equal(five.state.patterns.cyclone.benefitAvailable, true);
-        // Próximo turno: técnica da Névoa custo base 0.
-        const freePlan = buildMistBreathingPlan(
-            'nevoa_01',
-            4,
-            { ...props, resp_nevoa_estado: five.state },
-            { useCycloneFree: true }
-        );
-        assert.equal(freePlan.cost, 0, 'Ciclone isenta o custo BASE da próxima técnica');
-        assert.equal(
-            freePlan.state.patterns.cyclone.earned,
-            true,
-            'Padrão Ciclone permanece após consumir o benefício'
-        );
-        assert.equal(
-            freePlan.state.patterns.cyclone.benefitAvailable,
-            false,
-            'benefício gasto, não pode ser reusado'
-        );
-    });
-
-    it('Ciclone não cobre custos extras opcionais (4ª/5ª) — só o custo BASE', () => {
-        const cycloneState = grantMistPattern({}, 'cyclone');
-        const plan = buildMistBreathingPlan(
-            'nevoa_04',
-            3,
-            { ...props, resp_nevoa_estado: cycloneState },
-            {
-                useCycloneFree: true,
-                advantageAttack: true,
-                suppressResistance: true,
-                suppressAttribute: 'dex',
-            }
-        );
-        assert.equal(
-            plan.cost,
-            1,
-            'custo base (3) isento + apenas o +1 PDR opcional da Anulação de Resistências'
-        );
-    });
 });
 
 describe('3ª Forma — Expansão de Névoa', () => {
@@ -269,17 +155,6 @@ describe('3ª Forma — Expansão de Névoa', () => {
         assert.equal(tie.finalDamage, 0);
     });
 
-    it('Combo C: reduzir/anular dano de Kekkijutsu concede Estigma da Névoa; Padrão permanece após atordoar', () => {
-        const plan = buildMistBreathingPlan('nevoa_03', 4, props, { kekkijutsuReduced: true });
-        assert.equal(plan.state.patterns.stigma.earned, true);
-        assert.equal(plan.state.patterns.stigma.benefitAvailable, true);
-        const stun = resolveMistStigmaStunOnHit(plan.state);
-        assert.equal(stun.applied, true);
-        assert.equal(stun.state.patterns.stigma.earned, true, 'Padrão permanece após atordoar');
-        assert.equal(stun.state.patterns.stigma.benefitAvailable, false);
-        const secondStun = resolveMistStigmaStunOnHit(stun.state);
-        assert.equal(secondStun.applied, false, 'benefício já foi gasto');
-    });
 
     it('sem Kekkijutsu reduzido, Estigma não é concedida', () => {
         const plan = buildMistBreathingPlan('nevoa_03', 4, props, { kekkijutsuReduced: false });
@@ -359,20 +234,6 @@ describe('5ª Forma — Mar de Nuvens Neblinadas', () => {
         assert.equal(plan.state.incomingHalfOnFailedSave.saveDc, '12 + 4');
     });
 
-    it('Combo D: pagar o DOBRO do custo TOTAL concede Reflexão; Padrão permanece após usar a Recuperação com Vantagem', () => {
-        const plan = buildMistBreathingPlan('nevoa_05', 3, props, { doubleCost: true });
-        assert.equal(plan.cost, 4, 'custo total dobrado (2 → 4), não custo normal + dobro');
-        assert.equal(plan.state.patterns.reflection.earned, true);
-        assert.equal(plan.state.patterns.reflection.benefitAvailable, true);
-        const recovery = resolveMistReflectionRecoveryAvailable(plan.state);
-        assert.equal(recovery.available, true);
-        assert.equal(
-            recovery.state.patterns.reflection.earned,
-            true,
-            'Padrão permanece após consumir a Recuperação com Vantagem'
-        );
-        assert.equal(recovery.state.patterns.reflection.benefitAvailable, false);
-    });
 
     it('sem pagar o dobro, não concede Reflexão', () => {
         const plan = buildMistBreathingPlan('nevoa_05', 3, props, { doubleCost: false });
@@ -419,50 +280,6 @@ describe('6ª Forma — Névoa sob o Luar', () => {
         assert.equal(plan.state.nextHit.count, 4);
     });
 
-    it('Combo E: com os 3 Padrões conquistados, Colapso ativa — +SAB no dano de cada acerto', () => {
-        const state = threePatterns();
-        const plan = buildMistBreathingPlan(
-            'nevoa_06',
-            4,
-            { ...props, resp_nevoa_estado: state },
-            { dexCheckPassed: true, extraAttacks: 0 }
-        );
-        assert.equal(plan.state.collapse, true);
-        assert.equal(plan.state.pendingDamage.formula, '@sab');
-        assert.equal(
-            mistPatternCount(plan.state),
-            3,
-            'Colapso NÃO consome os 3 Padrões (decisão pendente, mantido conservador)'
-        );
-    });
-
-    it('crítico soma FDV no Acerto e no Dano SOMENTE durante Colapso, e só naquele ataque', () => {
-        const state = threePatterns();
-        const collapsePlan = buildMistBreathingPlan(
-            'nevoa_06',
-            4,
-            { ...props, resp_nevoa_estado: state },
-            { dexCheckPassed: true, extraAttacks: 0 }
-        );
-        assert.equal(collapsePlan.state.nextHit.criticalBonus, 3, 'FDV do exemplo é 3');
-        assert.equal(collapsePlan.state.pendingDamage.criticalFormula, '@fdv');
-
-        const noPatterns = buildMistBreathingPlan('nevoa_06', 4, props, {
-            dexCheckPassed: true,
-            extraAttacks: 0,
-        });
-        assert.equal(noPatterns.state.collapse, false);
-        assert.equal(
-            noPatterns.state.nextHit.criticalBonus,
-            0,
-            'sem Colapso, o crítico não ganha bônus de FDV'
-        );
-        assert.equal(
-            noPatterns.state.pendingDamage,
-            undefined,
-            'sem Colapso, a 6ª Forma não adiciona dano extra por acerto'
-        );
-    });
 });
 
 describe('7ª Forma — Neblina', () => {
@@ -685,6 +502,61 @@ describe('clearMistBreathingState — combate encerrado', () => {
 describe('utilitário de fórmulas', () => {
     it('resolve placeholders oficiais sem usar eval', () => {
         assert.equal(resolveMistFormula('1d6 + @level + @sab', props), '1d6 + 8 + 4');
+    });
+});
+
+describe('Padrões oficiais da Névoa e Colapso (livro base p. 45)', () => {
+    it('5 acertos em Névoa de Oito Camadas concedem Ciclone e zeram o custo base da próxima técnica', () => {
+        const plan2 = buildMistBreathingPlan('nevoa_02', 3, props);
+        const fiveHits = resolveEightLayersResult(plan2.state, 5);
+        assert.equal(fiveHits.state.patterns.cyclone.earned, true);
+        assert.equal(fiveHits.state.patterns.cyclone.benefitAvailable, true);
+        const freeMist = buildMistBreathingPlan(
+            'nevoa_04',
+            3,
+            { ...props, resp_nevoa_estado: mistStateJson(fiveHits.state) },
+            { advantageAttack: true, useCycloneFree: true }
+        );
+        assert.equal(freeMist.cost, 0);
+        assert.equal(freeMist.state.patterns.cyclone.earned, true);
+        assert.equal(freeMist.state.patterns.cyclone.benefitAvailable, false);
+    });
+
+    it('Expansão com Kekkijutsu reduzido concede Estigma e atordoa no próximo acerto preservando earned', () => {
+        const plan3 = buildMistBreathingPlan('nevoa_03', 3, props, { kekkijutsuReduced: true });
+        assert.equal(plan3.state.patterns.stigma.earned, true);
+        assert.equal(plan3.state.patterns.stigma.benefitAvailable, true);
+        const stun = resolveMistStigmaStunOnHit(plan3.state);
+        assert.equal(stun.applied, true);
+        assert.equal(stun.effect.remainingTurns, 1);
+        assert.equal(stun.state.patterns.stigma.earned, true);
+        assert.equal(stun.state.patterns.stigma.benefitAvailable, false);
+    });
+
+    it('Mar de Nuvens em dobro concede Reflexão e libera Recuperação com Vantagem preservando earned', () => {
+        const plan5 = buildMistBreathingPlan('nevoa_05', 3, props, { doubleCost: true });
+        assert.equal(plan5.cost, 4);
+        assert.equal(plan5.state.patterns.reflection.earned, true);
+        assert.equal(plan5.state.patterns.reflection.benefitAvailable, true);
+        const rec = resolveMistReflectionRecoveryAvailable(plan5.state);
+        assert.equal(rec.available, true);
+        assert.equal(rec.state.patterns.reflection.earned, true);
+        assert.equal(rec.state.patterns.reflection.benefitAvailable, false);
+    });
+
+    it('com os 3 Padrões conquistados, Névoa sob o Luar ativa Colapso (SAB no dano e FDV no crítico)', () => {
+        const earnedState = threePatterns();
+        const consumed = consumeMistPatternBenefit(earnedState, 'cyclone');
+        assert.equal(mistPatternCount(consumed), 3);
+        const moon = buildMistBreathingPlan(
+            'nevoa_06',
+            4,
+            { ...props, resp_nevoa_estado: mistStateJson(consumed) },
+            { dexCheckPassed: true, extraAttacks: 1 }
+        );
+        assert.equal(moon.state.collapse, true);
+        assert.equal(moon.state.pendingDamage.formula, '@sab');
+        assert.equal(moon.state.pendingDamage.criticalFormula, '@fdv');
     });
 });
 

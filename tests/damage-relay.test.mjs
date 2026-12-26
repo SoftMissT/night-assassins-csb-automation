@@ -249,7 +249,7 @@ describe('damage-relay', () => {
         assert.equal(patches[0]['system.props.pdv_slayer_dano_ferida'], 3);
     });
 
-    it('aplica Brasas no Oni pelo mesmo caminho autorizado do dano', async () => {
+    it('aplica patamares oficiais de Brasas no Oni (5 Exaustão, 10 dano, 50 Atordoamento) e preserva heat 7', async () => {
         game.user.isGM = true;
         const patches = [];
         let flameFlag = { slayer: { heat: 4, thresholds: [] } };
@@ -263,53 +263,45 @@ describe('damage-relay', () => {
                 props: { pdv_oni_dano_tomado: 0, status_oni_dados: '', status_oni_exaustao: 0 },
             },
             getFlag: () => flameFlag,
-            setFlag: async (_module, _key, value) => {
-                flameFlag = value;
+            setFlag: async (_module, _key, value) => { flameFlag = value; },
+            update: async (patch) => {
+                patches.push(patch);
+                for (const [key, value] of Object.entries(patch))
+                    actor.system.props[key.replace('system.props.', '')] = value;
             },
-            update: async (patch) => patches.push(patch),
         };
-        const result = await applyOniDamage(actor, 7, {
+        const result5 = await applyOniDamage(actor, 7, {
             damageTypes: ['fogo'],
             flame: { sourceId: 'slayer', heat: 1 },
         });
-        assert.equal(result.appliedDamage, 7);
-        assert.equal(result.flame.heat, 5);
-        assert.deepEqual(result.flame.thresholds, [5]);
-        assert.equal(flameFlag.slayer.heat, 5);
-        assert.equal(patches[0]['system.props.pdv_oni_dano_tomado'], 7);
-        assert.equal(patches[1]['system.props.status_oni_exaustao'], 1);
+        assert.equal(result5.appliedDamage, 7);
+        assert.equal(result5.flame.heat, 5);
+        assert.deepEqual(result5.flame.thresholds, [5]);
+        assert.equal(result5.flame.thresholdDamage, 0);
+        assert.equal(actor.system.props.status_oni_exaustao, 1);
+
+        // Universo Flamejante envia heat: 7 (não pode ser truncado para 5)
+        const result12 = await applyOniDamage(actor, 4, {
+            damageTypes: ['cortante'],
+            flame: { sourceId: 'slayer', heat: 7 },
+        });
+        assert.equal(result12.flame.heat, 12);
+        assert.deepEqual(result12.flame.thresholds, [10]);
+        assert.equal(result12.flame.thresholdDamage, 5);
+        assert.equal(actor.system.props.pdv_oni_dano_tomado, 16);
+
+        // Patamar 50 aplica Atordoamento por 2 turnos (livro base p. 41)
+        flameFlag = { slayer: { heat: 49, thresholds: [5, 10, 20, 30, 40] } };
+        const result50 = await applyOniDamage(actor, 3, {
+            damageTypes: ['fogo'],
+            flame: { sourceId: 'slayer', heat: 1 },
+        });
+        assert.equal(result50.flame.heat, 50);
+        assert.deepEqual(result50.flame.thresholds, [50]);
+        const status = JSON.parse(actor.system.props.status_oni_dados);
+        assert.ok(status.active.includes('atordoamento'));
+        assert.equal(status.effects.atordoamento.remainingTurns, 2);
     });
 
-    it('Universo Flamejante aplica o mesmo dano no sucesso e na falha do teste de VIT', async () => {
-        game.user.isGM = true;
-        const originalRoll = Roll.create;
-        try {
-            for (const total of [14, 15]) {
-                const updates = {};
-                let heatMap;
-                Roll.create = (formula) => {
-                    assert.equal(formula, '1d20 + (3)');
-                    return { evaluate: async () => ({ total, toMessage: async () => {} }) };
-                };
-                const actor = {
-                    id: 'npc',
-                    name: 'NPC',
-                    isOwner: true,
-                    system: { props: { npc_nome: 'NPC', npc_pdv_dano: 0, vit_display: 3 } },
-                    setFlag: async (_module, _key, value) => { heatMap = value; },
-                    update: async (patch) => Object.assign(updates, patch),
-                };
-                const result = await applyOniDamage(actor, 7, {
-                    damageTypes: ['cortante'],
-                    flame: { sourceId: 'slayer', heat: 3, knockdownDc: 15 },
-                });
-                assert.equal(result.appliedDamage, 7);
-                assert.equal(heatMap.slayer.heat, 3);
-                const status = updates['system.props.status_slayer_dados'];
-                assert.equal(Boolean(status && JSON.parse(status).active.includes('derrubado')), total < 15);
-            }
-        } finally {
-            Roll.create = originalRoll;
-        }
-    });
+
 });

@@ -69,3 +69,9 @@ como-estao-as-coisas.html
 .playwright-cli/
 .playwright-mcp/
 output/
+.ai-memory.toml
+.goat-test
+
+/.pytest_cache
+
+/.tang-rou

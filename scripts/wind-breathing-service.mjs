@@ -16,6 +16,22 @@ export function parseWindBreathingState(raw) {
     }
 }
 
+/**
+ * 2º Estilo (Garras do Vento Puro) — Passiva N3+:
+ * Ataques básicos e Garras do Vento Puro têm Vantagem 1x por turno.
+ */
+export function hasWindGarrasAdvantage(props = {}, turnKey = '') {
+    const level = Math.trunc(
+        parseNumber(
+            props.nvl_respiracao_num ?? props.respiracao_nivel ?? props.nvl_respiracao
+        )
+    );
+    if (level < 3) return false;
+    const state = parseWindBreathingState(props[WIND_STATE_KEY]);
+    if (turnKey && state.garrasAdvTurnKey === turnKey) return false;
+    return true;
+}
+
 /** Livro base p. 50: +1 em testes de Carisma por Cicatriz, no máximo +4. */
 export function vanillaScarCharismaBonus(props = {}) {
     const state = parseWindBreathingState(props.resp_vento_estado);
@@ -316,7 +332,7 @@ export function buildWindBreathingPlan(formId, level, props = {}, choices = {}) 
             cost: selected.cost,
             pendingDamage: {
                 formula: '',
-                uses: 1,
+                uses: 99,
                 ventania: {
                     dcFormula: resolveFormula(selected.saveDc, props),
                     fallDamage: selected.fallDamage,
@@ -380,11 +396,16 @@ export function consumeWindPending(state, { hit = false, damage = false } = {}) 
 
 export function tickWindBreathing(raw) {
     const state = parseWindBreathingState(raw);
+    delete state.nextHit;
+    if (state.pendingDamage?.disablesHealing || state.pendingDamage?.ventania)
+        delete state.pendingDamage;
     return { state, patch: windStatePatch(state) };
 }
 
 export function clearWindBreathingState(raw) {
     const state = parseWindBreathingState(raw);
+    delete state.nextHit;
+    delete state.pendingDamage;
     // Cicatrizes e bônus de VIT são passivas permanentes (persistem entre
     // combates); apenas o contador de dano da batalha atual é limpo.
     return windStatePatch({ ...state, battleDamage: { cutPierce: 0, bleedInfection: 0 } });

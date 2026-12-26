@@ -98,7 +98,7 @@ describe('trigger-router', () => {
         assert.strictEqual(updated, false);
     });
 
-    it('dispara evolução da Marca no nível 6 quando condições são atendidas', async () => {
+    it('não dispara evolução da Marca do Destino Homebrew no nível 6', async () => {
         const actor = makeActor({
             props: {
                 nvl_pj: 6,
@@ -109,13 +109,9 @@ describe('trigger-router', () => {
             },
         });
         let patch = null;
-        actor.update = async (p, opts) => {
-            patch = p;
-        };
+        actor.update = async (p) => { patch = p; };
         await handleActorUpdate(actor, { system: { props: { nvl_pj: 6 } } }, {}, game.user.id);
-        // Como o dialog de upgrade não é necessário quando atributo está guardado, o update deve ocorrer
-        assert.strictEqual(patch !== null, true);
-        assert.strictEqual(patch['system.props.hab_marca_destino_bonus'], 3);
+        assert.strictEqual(patch, null);
     });
 
     it('nível 11 de Mestre de Batalha dispara Corpo de Guerra uma única vez', async () => {
@@ -126,7 +122,7 @@ describe('trigger-router', () => {
                 nome_slayer: 'Mestre de Batalha',
                 nvl_pj: 'nvl_11',
                 nvl_num: 10,
-                classe_escolhida: 'classe_mb',
+                na_vanilla_class: 'classe_mb',
                 slayer_class_mb_corpo_guerra_applied: 0,
             },
         });

@@ -86,18 +86,23 @@ export function normalizeAbilityKey(raw) {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim();
-    // Fallback por label (migração)
+    // Fallback por label (oficiais Vanilla + aliases legados)
     const map = {
         escolha: 'hab_escolhida_base',
         'sem habilidade': 'hab_escolhida_sem',
+        'tato agucado': 'hab_escolhida_tato',
         'tato sensitivo': 'hab_escolhida_tato',
+        'audicao agucada': 'hab_escolhida_audicao',
         'audicao sobrenatural': 'hab_escolhida_audicao',
         'visao agucada': 'hab_escolhida_visao',
+        'olfato agucado': 'hab_escolhida_olfato',
         'olfato sobrenatural': 'hab_escolhida_olfato',
+        'transformacao demoniaca': 'hab_escolhida_transformacao',
         'metamorfose carnivora': 'hab_escolhida_metamorfose',
         'tsuyoi — o inabalavel': 'hab_escolhida_tsuyoi',
         'tsuyoi o inabalavel': 'hab_escolhida_tsuyoi',
         'tsuyoi - o inabalavel': 'hab_escolhida_tsuyoi',
+        marechi: 'hab_escolhida_marechi',
         'marechi — o sangue raro': 'hab_escolhida_marechi',
         'marechi o sangue raro': 'hab_escolhida_marechi',
         'marechi - o sangue raro': 'hab_escolhida_marechi',

@@ -7,6 +7,7 @@ import { resolveSheetAttribute } from './sheet-attributes.mjs';
 import { getDamageStatusEffects } from './status-effects.mjs';
 import { formatStatusSummary, parseStatusState } from './status-service.mjs';
 import { breathingPdvInfo, breathingPdrInfo } from './actor-resources.mjs';
+import { mistStatePatch, resolveMistReflectionRecoveryAvailable } from './mist-breathing-service.mjs';
 export const RECOVERY_STATE_KEY = 'resp_recuperacao_estado';
 const NORMAL_RECOVERY_RATIO = 0.75;
 const normalRecoveryInProgress = new Set();
@@ -395,14 +396,21 @@ async function useNormalRecovery(actor) {
         const action = await consumeSlayerActions(actor, ['especial']);
         if (!action.ok) return globalThis.ui?.notifications?.warn?.(action.reason);
     }
-    const roll = await new Roll(`1d20 + ${attr(props, 'fdv')}`).evaluate();
-    const naturalTwenty = (roll.dice?.[0]?.results?.[0]?.result ?? 0) === 20;
+    const reflection = resolveMistReflectionRecoveryAvailable(props.resp_nevoa_estado);
+    const rollFormulaStr = reflection.available
+        ? `2d20kh1 + ${attr(props, 'fdv')}`
+        : `1d20 + ${attr(props, 'fdv')}`;
+    const roll = await new Roll(rollFormulaStr).evaluate();
+    const naturalTwenty = (roll.dice?.[0]?.results ?? []).some(
+        (entry) => entry.active !== false && Number(entry.result) === 20
+    );
     const success = n(roll.total) >= def.dc || naturalTwenty;
+    const reflectionSuffix = reflection.available ? ' · Reflexão da Névoa (Vantagem)' : '';
     await roll.toMessage({
         speaker: ChatMessage.getSpeaker({
             actor,
         }),
-        flavor: `${def.label} — ${RECOVERY_CHOICE_LABELS[result]} · FDV CD ${def.dc}: ${success ? 'Sucesso' : 'Falha'}`,
+        flavor: `${def.label} — ${RECOVERY_CHOICE_LABELS[result]}${reflectionSuffix} · FDV CD ${def.dc}: ${success ? 'Sucesso' : 'Falha'}`,
     });
     const pdvRoll = success && recoverPdv
         ? await rollFormula(`${def.pdv} + ${attr(props, 'vit')}`, actor, 'Recuperação — PDV')
@@ -418,8 +426,11 @@ async function useNormalRecovery(actor) {
         naturalTwenty: naturalTwenty && recoverPdr,
         currentCombatId: combatId,
     });
-    if (Object.keys(outcome.patch).length)
-        await actor.update(outcome.patch, { naCsbAutomation: true, naBreathing: true });
+    const finalPatch = reflection.available
+        ? { ...outcome.patch, ...mistStatePatch(reflection.state) }
+        : outcome.patch;
+    if (Object.keys(finalPatch).length)
+        await actor.update(finalPatch, { naCsbAutomation: true, naBreathing: true });
     const summary = outcome.summary.length ? outcome.summary : ['a rolagem recuperou 0 pontos'];
     await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({
@@ -430,7 +441,7 @@ async function useNormalRecovery(actor) {
     return {
         ok: true,
         success,
-        patch: outcome.patch,
+        patch: finalPatch,
         summary,
     };
 }

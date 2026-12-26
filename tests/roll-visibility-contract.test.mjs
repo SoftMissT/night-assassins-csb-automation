@@ -73,8 +73,6 @@ describe('rolagens: visibilidade no padrão do v14', () => {
             'scripts/roll-service.mjs',
             'scripts/damage-service.mjs',
             'scripts/breath-service.mjs',
-            'scripts/dual-soul-awakening-resistance-service.mjs',
-            'scripts/dual-soul-ceremony-service.mjs',
         ]) {
             const source = await readFile(new URL(file, root), 'utf8');
             assert.match(source, /\bmessageMode\b/u, file);

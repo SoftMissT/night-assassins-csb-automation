@@ -6,7 +6,6 @@ import { actorKind } from './actor-kind.mjs';
 import { MODULE_ID, TIPOS_ACAO } from './constants.mjs';
 import { parseNumber } from './parsing.mjs';
 import { getDamageStatusEffects, getStatusCapabilities } from './status-effects.mjs';
-import { soundPassiveBonuses } from './sound-passive-service.mjs';
 import { masterBattleTendonPenalty } from './slayer/master-battle-injury.mjs';
 
 import { createRequiredCounters, emptyUses } from './action-counters.mjs';
@@ -96,7 +95,16 @@ export function slayerMovementMeters(props = {}, { extraPenaltyMeters = 0 } = {}
     const penalty =
         capabilities.movementPenaltyMeters +
         Math.max(0, Math.trunc(parseNumber(extraPenaltyMeters)));
-    return Math.max(0, (7 + dex + soundPassiveBonuses(props).movement) * capabilities.movementMultiplier - penalty);
+    return Math.max(0, (7 + dex) * capabilities.movementMultiplier - penalty);
+}
+
+/**
+ * Desengaje Gratuito (Livro Base): se DEX >= 2x DEX do inimigo, desengaja sem gastar ação.
+ */
+export function canFreeDisengage(actorDex, enemyDex) {
+    const own = Math.max(0, parseNumber(actorDex));
+    const foe = Math.max(0, parseNumber(enemyDex));
+    return own >= foe * 2;
 }
 
 export function slayerFolegoMaximum(props = {}) {
@@ -192,8 +200,6 @@ export async function consumeSlayerActions(actor, types, { update = true } = {})
             state: parseActionState(actor.system?.props?.acoes_slayer_dados),
             patch: {},
         };
-    if (normalized.includes('epica'))
-        return { ok: false, reason: 'A Ação Épica exige o fluxo próprio do Mestre.' };
     const props = actor.system?.props ?? {};
     const blocked = blockedReason(props, normalized);
     if (blocked) return { ok: false, reason: blocked };
@@ -401,7 +407,7 @@ export async function openActionManager(options = {}) {
                 `<option value="${key}">${TIPOS_ACAO.find((entry) => entry.key === key)?.label ?? key}</option>`
         )
         .join('');
-    const informational = TIPOS_ACAO.filter((entry) => ['free', 'special'].includes(entry.scope))
+    const informational = TIPOS_ACAO.filter((entry) => entry.scope === 'free')
         .map(
             (entry) =>
                 `<div class="na-action-note"><strong>${entry.label}</strong><span>${entry.desc}</span></div>`

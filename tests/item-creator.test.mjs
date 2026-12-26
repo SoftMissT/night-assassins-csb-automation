@@ -73,14 +73,6 @@ describe('criador de Item do catálogo', () => {
         assert.equal(data.flags['night-assassins-csb-automation'].createdFromCatalog, true);
     });
 
-    test('preserva template especial quando o catálogo fornece outro template', () => {
-        const data = catalogItemData({
-            ...source,
-            system: { ...source.system, template: 'NASpecialWeaponTpl00001', props: { ...source.system.props, arma_categoria: 'especial' } },
-        });
-        assert.equal(data.system.template, 'NASpecialWeaponTpl00001');
-    });
-
     test('cria o Item no Actor uma vez', async () => {
         const created = [];
         const actor = { isOwner: true, async createEmbeddedDocuments(type, data, options) {

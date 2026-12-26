@@ -49,24 +49,18 @@ describe('class-runtime - rank resolution', () => {
 });
 
 describe('class-runtime - classes Slayer complementares', () => {
-    it('resolve a habilidade da classe de duas respirações pela progressão oficial', () => {
-        const result = classAbilityAtLevel('classe_usuario_de_duas_resp', 8);
-        assert.equal(result.rank, 'A');
-        assert.equal(result.ability.id, 'tecnica_derivada');
-        assert.equal(result.ability.derivedTechniques, 1);
-        assert.equal(result.ability.extraCost.pdr, 1);
-    });
-
-    it('expõe o plano de Forma Composta e calcula seu custo oficial', () => {
-        const plan = dualBreathingRankPlan('SS');
-        assert.equal(plan.id, 'forma_composta');
-        assert.equal(plan.requiresOnePrice, true);
+    it('resolve a classe de duas respirações no contrato Vanilla (sem ranks homebrew)', () => {
+        assert.deepEqual(classAbilityAtLevel('classe_usuario_de_duas_resp', 8), {
+            rank: null,
+            ability: null,
+        });
+        assert.equal(dualBreathingRankPlan('SS'), null);
         assert.equal(dualBreathingCompositeCost(4, 2, 3), 9);
     });
 
     it('resolve o plano do Companheiro de Oni e o bônus social do rank S', () => {
         const plan = companionOniRankPlan('S');
-        assert.equal(plan.id, 'presenca_intimidadora');
+        assert.equal(plan.companionCarOutsideCombat, 2);
         assert.equal(companionOniSocialBonus('S'), 2);
         assert.equal(companionOniSocialBonus('C'), 0);
     });
@@ -97,11 +91,11 @@ describe('class-runtime - Mestre de Batalha', () => {
     });
 
     it('ganho permanente de 2d6 PDV so aplica uma vez (idempotente)', () => {
-        const props = { nvl_num: 11, classe_escolhida: 'classe_mb' };
+        const props = { nvl_num: 11, na_vanilla_class: 'classe_mb' };
         assert.equal(mbShouldApplyPermanentPdv(props), true);
         const appliedProps = {
             nvl_num: 11,
-            classe_escolhida: 'classe_mb',
+            na_vanilla_class: 'classe_mb',
             slayer_class_mb_corpo_guerra_applied: 12,
         };
         assert.equal(mbShouldApplyPermanentPdv(appliedProps), false);
@@ -139,7 +133,7 @@ describe('class-runtime - Mestre de Batalha', () => {
             const actor = {
                 id: 'A1',
                 name: 'Hashira',
-                system: { props: { nvl_num: 11, classe_escolhida: 'classe_mb' } },
+                system: { props: { nvl_num: 11, na_vanilla_class: 'classe_mb' } },
                 async update(next) {
                     patch = next;
                 },
@@ -159,8 +153,8 @@ describe('class-runtime - Mestre de Batalha', () => {
         }
     });
 
-    it('parry disponivel no inicio da rodada', () => {
-        assert.equal(mbParryAvailable({}), true);
+    it('parry Homebrew fica indisponivel em Vanilla estrito', () => {
+        assert.equal(mbParryAvailable({}), false);
         assert.equal(mbParryAvailable({ slayer_class_mb_parry_used_round: 1 }), false);
     });
 
@@ -169,9 +163,9 @@ describe('class-runtime - Mestre de Batalha', () => {
         assert.equal(patch['system.props.slayer_class_mb_parry_used_round'], 1);
     });
 
-    it('parry reduction usa atributo de defesa', () => {
-        assert.equal(mbParryReduction('S', 5), 5);
-        assert.equal(mbParryReduction('SS', 7), 7);
+    it('parry reduction retorna 0 em Vanilla estrito', () => {
+        assert.equal(mbParryReduction('S', 5), 0);
+        assert.equal(mbParryReduction('SS', 7), 0);
         assert.equal(mbParryReduction('C', 5), 0);
     });
 });
@@ -291,14 +285,13 @@ describe('class-runtime - event dispatcher', () => {
         assert.equal(ctx.applicable, true);
     });
 
-    it('physical-melee-damage e aplicavel para rank S', () => {
+    it('physical-melee-damage (Aparar Homebrew) nao e aplicavel em Vanilla', () => {
         const ctx = classEventContext({
             classKey: 'classe_mb',
             level: 11,
             event: 'physical-melee-damage',
         });
-        assert.equal(ctx.rank, 'S');
-        assert.equal(ctx.applicable, true);
+        assert.equal(ctx.applicable, false);
     });
 
     it('evento nao aplicavel retorna false', () => {

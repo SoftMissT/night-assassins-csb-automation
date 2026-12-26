@@ -44,7 +44,7 @@ describe('action-service', () => {
             }
         );
     });
-    it('cataloga todos os tipos de ação oficiais', () => {
+    it('cataloga todos os 8 tipos de ação oficiais (sem Épica/Lendária/Covil/Vilão)', () => {
         assert.deepEqual(
             TIPOS_ACAO.map(({ key }) => key),
             [
@@ -56,10 +56,6 @@ describe('action-service', () => {
                 'reacao',
                 'defesa',
                 'livre',
-                'epica',
-                'lendaria',
-                'covil',
-                'vilao',
             ]
         );
     });

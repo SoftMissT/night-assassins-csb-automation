@@ -352,3 +352,20 @@ it('Livro base p. 50: +1 em testes de CAR por Cicatriz, máximo +4', async () =>
     assert.equal(vanillaScarCharismaBonus({ resp_vento_estado: JSON.stringify({ scars: 3 }) }), 3);
     assert.equal(vanillaScarCharismaBonus({ resp_vento_cicatrizes: 6 }), 4, 'teto +4 mesmo com 6 Cicatrizes');
 });
+
+it('tickWindBreathing expira nextHit, disablesHealing e ventania preservando cicatrizes e bônus de VIT', () => {
+    const withHealBlock = buildWindBreathingPlan('vento_05', 3, { ...PROPS_BASE, resp_vento_cicatrizes: 2, resp_vento_estado: JSON.stringify({ vitBonus: 1, scars: 2 }) }).state;
+    const tickedHeal = tickWindBreathing(withHealBlock).state;
+    assert.equal(tickedHeal.nextHit, undefined);
+    assert.equal(tickedHeal.pendingDamage, undefined);
+    assert.equal(tickedHeal.scars, 2);
+    assert.equal(tickedHeal.vitBonus, 1);
+
+    const withVentania = buildWindBreathingPlan('vento_08', 4, { ...PROPS_BASE, resp_vento_cicatrizes: 2 }).state;
+    const tickedVentania = tickWindBreathing(withVentania).state;
+    assert.equal(tickedVentania.pendingDamage, undefined);
+    assert.equal(tickedVentania.scars, 2);
+
+    const withGarras = buildWindBreathingPlan('vento_03', 2, { ...PROPS_BASE }).state;
+    assert.equal(consumeWindPending(withGarras, { damage: true }).pendingDamage, undefined);
+});

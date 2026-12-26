@@ -199,6 +199,26 @@ describe('breathing-pipeline — rota canônica', () => {
         assert.equal(runtime.calls.postUsages.length, 1);
     });
 
+    test('Forma sem dano (Som 2º Silêncio) executa suas primitivas de buff mesmo sem rolagem de Acerto', async () => {
+        const buffs = [];
+        const runtime = fakeRuntime({
+            getRound: () => 1,
+            setBuffs: async (_actor, buff) => buffs.push(buff),
+        });
+        const result = await run(runtime, {
+            respiracao: 'Som',
+            formaId: 'som_02',
+            level: 4,
+        });
+        assert.equal(result.ok, true);
+        assert.deepEqual(runtime.calls.hits, []);
+        assert.deepEqual(runtime.calls.damages, []);
+        assert.equal(buffs.length, 1);
+        assert.equal(buffs[0].id, 'som_silencio');
+        assert.deepEqual(buffs[0].mods, { acerto: 4, esquiva: 4, bloqueio: 4 });
+        assert.equal(buffs[0].turns, 3);
+    });
+
     test('cancelar o Acerto não consome ação, PDR nem feeds', async () => {
         const runtime = fakeRuntime({ rollHit: async () => undefined });
         const result = await run(runtime);

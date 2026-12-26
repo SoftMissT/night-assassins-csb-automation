@@ -126,4 +126,18 @@ describe('automações que o dado promete', () => {
         assert.equal(primitive.tipo, 'aplicaStatus');
         assert.equal(primitive.status, 'restricao_movimentos');
     });
+
+    it('as 6 Respirações pedidas (Água, Chamas, Vento, Eclipse, Névoa, Som) estão publicadas e registradas no dropdown', async () => {
+        const { RESP_CHOICE_TO_BREATHING } = await import('../scripts/breathing-choice.mjs');
+        const published = await read('../catalogs/breathing-items.json');
+        const registered = new Set(Object.values(RESP_CHOICE_TO_BREATHING));
+        for (const name of ['Água', 'Chamas', 'Vento', 'Eclipse', 'Névoa', 'Som']) {
+            assert.ok(registered.has(name), `${name} ausente em RESP_CHOICE_TO_BREATHING`);
+            const forms = published.documents.filter(
+                (doc) => doc.type === 'equippableItem' && doc.system?.props?.respiracao_nome === name
+            );
+            assert.ok(forms.length > 0, `${name} sem formas publicadas`);
+            assert.ok(forms.every((doc) => doc.system.props.forma_id && doc.system.props.tipo_manobra));
+        }
+    });
 });

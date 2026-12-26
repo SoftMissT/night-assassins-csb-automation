@@ -79,6 +79,16 @@ function bindPoolUsage(root) {
 
     root.dataset.naPoolBound = 'true';
 
+    const poolContainer = root.querySelector('[data-na-pool-values]');
+    const poolValues = String(poolContainer?.dataset?.naPoolValues ?? '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
+    const poolTotalCounts = {};
+    for (const value of poolValues) {
+        poolTotalCounts[value] = (poolTotalCounts[value] ?? 0) + 1;
+    }
+
     const update = () => {
         const selected = selects.map((entry) => entry.value).filter(Boolean);
 
@@ -86,6 +96,19 @@ function bindPoolUsage(root) {
 
         for (const value of selected) {
             counts[value] = (counts[value] ?? 0) + 1;
+        }
+
+        if (poolValues.length > 0) {
+            for (const select of selects) {
+                const current = select.value;
+                for (const option of select.options) {
+                    if (!option.value) continue;
+                    const total = poolTotalCounts[option.value] ?? 0;
+                    const usedByOthers =
+                        (counts[option.value] ?? 0) - (current === option.value ? 1 : 0);
+                    option.disabled = total <= 0 || usedByOthers >= total;
+                }
+            }
         }
 
         const seen = {};
@@ -442,8 +465,10 @@ export async function distributePool(pool, level, currentValues) {
             )
             .join('');
 
+        const uniquePoolValues = [...new Set(pool)].sort((a, b) => a - b);
+
         const fields = ATTRIBUTES.map((attribute) => {
-            const options = [1, 2, 3, 4]
+            const options = uniquePoolValues
                 .map((value) => `<option value="${value}">${value}</option>`)
                 .join('');
 
@@ -508,6 +533,7 @@ export async function distributePool(pool, level, currentValues) {
                 content: `
         <div
           class="na-csb-automation"
+          data-na-pool-values="${pool.join(',')}"
           style="display:grid;gap:7px;padding:4px 0;"
         >
           <p style="margin:0;">

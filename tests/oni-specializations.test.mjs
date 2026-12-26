@@ -11,18 +11,8 @@ import {
 } from '../scripts/oni/specialization-resolver.mjs';
 
 describe('oni specializations catalogo', () => {
-    it('tem 10 especializacoes', () => {
-        assert.equal(SPECIALIZATION_IDS.length, 10);
-        assert.ok(SPECIALIZATION_IDS.includes('titan'));
-        assert.ok(SPECIALIZATION_IDS.includes('toxico'));
-        assert.ok(SPECIALIZATION_IDS.includes('mestre_recuperacao'));
-        assert.ok(SPECIALIZATION_IDS.includes('artista_marcial'));
-        assert.ok(SPECIALIZATION_IDS.includes('espadachim_profano'));
-        assert.ok(SPECIALIZATION_IDS.includes('nobre_de_sangue'));
-        assert.ok(SPECIALIZATION_IDS.includes('tecelao_de_sangue'));
-        assert.ok(SPECIALIZATION_IDS.includes('cacador_noturno'));
-        assert.ok(SPECIALIZATION_IDS.includes('marionetista'));
-        assert.ok(SPECIALIZATION_IDS.includes('soberano_demonico'));
+    it('tem as 3 especializacoes oficiais', () => {
+        assert.deepEqual([...SPECIALIZATION_IDS].sort(), ['mestre_recuperacao', 'titan', 'toxico']);
     });
 
     it('Titan tem FOR/VIT/FDV como atributos principais', () => {
@@ -112,73 +102,6 @@ describe('oni specializations abilities', () => {
     it('Mestre Recuperacao nivel 20 tem Imortalidade Imperfeita', () => {
         const ability = specializationAbilityAt('mestre_recuperacao', 20);
         assert.equal(ability.name, 'Imortalidade Imperfeita');
-    });
-
-    it('Espadachim Profano nivel 1 tem Arma Vinculada', () => {
-        const ability = specializationAbilityAt('espadachim_profano', 1);
-        assert.equal(ability.name, 'Arma Vinculada');
-        assert.deepEqual(getSpecialization('espadachim_profano').primaryAttributes, [
-            'dex',
-            'for',
-            'int',
-            'fdv',
-        ]);
-    });
-
-    it('Espadachim Profano nivel 20 tem Espada Demoníaca Suprema', () => {
-        const ability = specializationAbilityAt('espadachim_profano', 20);
-        assert.equal(ability.name, 'Espada Demoníaca Suprema');
-        assert.equal(ability.rank, 'SS');
-    });
-
-    it('Nobre de Sangue nivel 10 tem Servo Menor', () => {
-        const ability = specializationAbilityAt('nobre_de_sangue', 10);
-        assert.equal(ability.name, 'Servo Menor');
-    });
-
-    it('Nobre de Sangue nivel 20 tem Progenitor Demoníaco', () => {
-        const ability = specializationAbilityAt('nobre_de_sangue', 20);
-        assert.equal(ability.name, 'Progenitor Demoníaco');
-    });
-
-    it('Tecelao de Sangue nivel 13 tem Dupla Forma', () => {
-        const ability = specializationAbilityAt('tecelao_de_sangue', 13);
-        assert.equal(ability.name, 'Dupla Forma');
-    });
-
-    it('Tecelao de Sangue nivel 20 tem Arte de Sangue Perfeita', () => {
-        const ability = specializationAbilityAt('tecelao_de_sangue', 20);
-        assert.equal(ability.name, 'Arte de Sangue Perfeita');
-    });
-
-    it('Cacador Noturno nivel 9 tem Presa Marcada', () => {
-        const ability = specializationAbilityAt('cacador_noturno', 9);
-        assert.equal(ability.name, 'Presa Marcada');
-    });
-
-    it('Cacador Noturno nivel 20 tem Predador Absoluto', () => {
-        const ability = specializationAbilityAt('cacador_noturno', 20);
-        assert.equal(ability.name, 'Predador Absoluto');
-    });
-
-    it('Marionetista nivel 3 tem Fios de Controle', () => {
-        const ability = specializationAbilityAt('marionetista', 3);
-        assert.equal(ability.name, 'Fios de Controle');
-    });
-
-    it('Marionetista nivel 20 tem Palco da Marionete Suprema', () => {
-        const ability = specializationAbilityAt('marionetista', 20);
-        assert.equal(ability.name, 'Palco da Marionete Suprema');
-    });
-
-    it('Soberano Demoníaco nivel 13 tem Domínio do Monarca Menor', () => {
-        const ability = specializationAbilityAt('soberano_demonico', 13);
-        assert.equal(ability.name, 'Domínio do Monarca Menor');
-    });
-
-    it('Soberano Demoníaco nivel 20 tem Soberania Absoluta', () => {
-        const ability = specializationAbilityAt('soberano_demonico', 20);
-        assert.equal(ability.name, 'Soberania Absoluta');
     });
 
     it('specializationRankGainedAt retorna faixa do rank', () => {

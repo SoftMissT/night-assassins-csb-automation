@@ -2,17 +2,16 @@ import {
     parseMetalBreathingState,
     resolveMetalIncomingAttackDefense,
 } from './metal-breathing-service.mjs';
-import { metalForgeBonuses } from './metal-forge-passive.mjs';
-import { soundPassiveBonuses } from './sound-passive-service.mjs';
 import { ruleVariant } from './rules-profile.mjs';
 
 const PHYSICAL_DAMAGE = new Set(['cortante', 'perfurante', 'concussao']);
 
 export function mitigateBreathingPassiveDamage(props, normalDamage, woundDamage, context = {}) {
     const canResist = !context.ignoreResistance && !context.approvalResisted;
-    const resisted = canResist && metalForgeBonuses(props).concussionResistance;
+    // Vanilla estrito: Forja Viva (resistência a concussão) e Partitura Musical saíram.
+    const resisted = false;
     const typedResistance = canResist && context.typedResistance;
-    let reduction = soundPassiveBonuses(props).physicalReduction;
+    const reduction = 0;
     const metalized = parseMetalBreathingState(props.resp_metal_estado).metalized;
     let stoneSynergyReduction = context.isAttack === true && metalized?.turns > 0 &&
         ruleVariant('classes') === 'vanilla'
@@ -84,6 +83,34 @@ export function resolveBreathingDefense({
     const steel = resolveMetalIncomingAttackDefense(preparedMetal);
     const metal = steel.state;
     const patches = {};
+
+    let water = null;
+    if (props.resp_agua_estado) {
+        try {
+            const parsed =
+                typeof props.resp_agua_estado === 'object'
+                    ? props.resp_agua_estado
+                    : JSON.parse(String(props.resp_agua_estado || '{}'));
+            if (parsed && typeof parsed === 'object') water = { ...parsed };
+        } catch (_) {
+            water = null;
+        }
+    }
+    if (water?.calm?.negateNextAttack === true) {
+        delete water.calm;
+        patches['system.props.resp_agua_estado'] = JSON.stringify(water);
+        patches['system.props.resp_efeito_flag'] = '';
+        return {
+            amount: 0,
+            components: normalizedComponents(components).map((entry) => ({
+                ...entry,
+                subtotal: 0,
+            })),
+            resisted: false,
+            negated: true,
+            patches,
+        };
+    }
 
     if (steel.consumed) Object.assign(patches, steel.patch);
     if (steel.effect?.negateAttack) {

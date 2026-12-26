@@ -27,9 +27,7 @@ import {
 import { promptTemplateSyncAfterUpdate, syncWorldTemplates } from './template-sync-service.mjs';
 import { guardVanillaChoices } from './vanilla-choice-guard.mjs';
 import {
-    migrateRulesSelection,
     openRulesProfileManager,
-    openRulesTableManager,
     preserveVanillaSelectionsOnTemplateReload,
     sheetRuleFlags,
     vanillaClassFromHomebrew,
@@ -39,12 +37,9 @@ import { attachItemSheetHud, openItemDamageProfileEditor } from './item-sheet-hu
 import { saveItemDamageProfile } from './item-damage-profile.mjs';
 import {
     createGenericItem,
-    createSpecialWeapon,
     genericItemData,
     openGenericItemCreator,
     openItemCreator,
-    openSpecialWeaponCreator,
-    specialWeaponData,
 } from './item-creator.mjs';
 import { openFormCreator } from './form-creator.mjs';
 import {
@@ -133,7 +128,6 @@ import {
     openAdvancedStatesManager,
     registerAdvancedStatesEngine,
 } from './slayer/advanced-states.mjs';
-import { executeInterludeActivity, openInterludeManager } from './interlude-service.mjs';
 import { createCombatContext, validateCombatContext } from './core/combat-context.mjs';
 import { createActorTransaction } from './core/actor-transaction.mjs';
 import {
@@ -164,62 +158,10 @@ import { registerOniRegenerationEngine, useOniRegeneration } from './oni/regener
 import { registerWeaponModeEngine } from './weapon-service.mjs';
 import { registerWeaponCreationAudit } from './weapon-creation-audit.mjs';
 import {
-    executeYamatoV3Ability,
-    getYamatoV3State,
-    openSpecialWeaponAbilities,
-    openYamatoV3Console,
-    registerSpecialWeaponRuntime,
-    rollSpecialWeaponItem,
-    useSpecialWeaponAbility,
-} from './special-weapon-service.mjs';
-import {
-    getBladeSoulState,
-    openBladeSoulManager,
-    playBladeSoulCinematic,
-    registerBladeSoulRuntime,
-} from './blade-soul-service.mjs';
-import { bladeSoulBreathingPdrDiscount } from './blade-soul-core.mjs';
-import {
-    dualSoulCeremonyCompleted,
-    getDualSoulCeremonyState,
-    isDualSoulWeapon,
-    openDualSoulCeremony,
-} from './dual-soul-ceremony-service.mjs';
-import {
-    openBloodPactRitualTool,
-    playBloodPactCinematic,
-    registerBloodPactCinematicRuntime,
-} from './blood-pact-cinematic-service.mjs';
-import {
-    dualSoulAwakeningPending,
-    getDualSoulAwakeningRuntime,
-    openDualSoulAwakeningResistance,
-} from './dual-soul-awakening-resistance-service.mjs';
-import {
-    finalizeDualSoulPossession,
-    getDualSoulConsequenceState,
-    openDualSoulConsequenceManager,
-    recordDualSoulLoanUse,
-    registerDualSoulConsequenceRuntime,
-    routePendingDualSoulConsequence,
-} from './dual-soul-consequence-service.mjs';
-import {
-    awakenSpecialWeapon,
-    awakenYamato,
-    openSpecialWeaponAwakeningManager,
-    registerSpecialWeaponAwakeningRuntime,
-} from './special-weapon-awakening-service.mjs';
-import {
     derivedBonusSummary,
     openDerivedBonusAudit,
     resolveSlayerDerivedBonuses,
 } from './derived-bonus-service.mjs';
-import {
-    openCombatManeuverManager,
-    registerCombatManeuverEngine,
-    resolveCombatManeuverBonuses,
-    useCombatManeuver,
-} from './combat-maneuver-service.mjs';
 import {
     exportDiagnosticJournal,
     openDiagnosticJournal,
@@ -315,18 +257,6 @@ Hooks.once('ready', async () => {
         );
         return;
     }
-    if (game.user?.isGM) {
-        const primary = [...(game.users ?? [])]
-            .filter((user) => user.active && user.isGM)
-            .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
-        if (!primary || primary.id === game.user.id) {
-            try {
-                await migrateRulesSelection();
-            } catch (error) {
-                console.warn(`[${MODULE_ID}] Seleção legada de regras não migrada`, error.message);
-            }
-        }
-    }
     registerDiagnosticCollector();
     registerStatusEngine();
     registerActionEngine();
@@ -349,7 +279,6 @@ Hooks.once('ready', async () => {
                 ui.notifications.error(error.message)
             )
     );
-    registerCombatManeuverEngine();
     registerRestEngine();
     registerBreathingEngine();
     registerDualBreathingPostureEngine();
@@ -365,11 +294,6 @@ Hooks.once('ready', async () => {
     registerWeaponSynchronizationEngine();
     registerWeaponModeEngine();
     registerWeaponCreationAudit();
-    registerSpecialWeaponRuntime();
-    registerSpecialWeaponAwakeningRuntime();
-    registerDualSoulConsequenceRuntime();
-    registerBloodPactCinematicRuntime();
-    registerBladeSoulRuntime();
     // A pele do Actor volta a ser aplicada; o gate visual é a ficha aberta no
     // Foundry 14.367 (se quebrar, este par de hooks é o ponto de rollback).
     Hooks.on('renderActorSheet', tagNightAssassinsSheet);
@@ -405,6 +329,25 @@ Hooks.once('ready', async () => {
             .filter((user) => user.active && user.isGM)
             .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
         if (!primary || primary.id === game.user.id) {
+            try {
+                if (game.settings.settings.has('custom-system-builder.initFormula')) {
+                    const currentInit = String(
+                        game.settings.get('custom-system-builder', 'initFormula') ?? ''
+                    ).trim();
+                    if (!currentInit || currentInit === '1d20') {
+                        await game.settings.set(
+                            'custom-system-builder',
+                            'initFormula',
+                            '[1d20+${dex_display}$]'
+                        );
+                    }
+                }
+            } catch (error) {
+                console.warn(
+                    `[${MODULE_ID}] Fórmula de iniciativa do CSB não configurada automaticamente`,
+                    error.message
+                );
+            }
             const tokenActors = Array.from(game.scenes ?? []).flatMap((scene) =>
                 [...(scene.tokens ?? [])]
                     .filter((token) => !token.actorLink)
@@ -455,33 +398,6 @@ Hooks.once('ready', async () => {
             rollHit,
             rollDamage: rollDamagePublic,
             rollWeaponItem: rollWeaponItemPublic,
-            rollSpecialWeaponItem,
-            openSpecialWeaponAbilities,
-            useSpecialWeaponAbility,
-            openYamatoV3Console,
-            executeYamatoV3Ability,
-            getYamatoV3State,
-            openBladeSoulManager,
-            playBladeSoulCinematic,
-            getBladeSoulState,
-            bladeSoulBreathingPdrDiscount,
-            openDualSoulCeremony,
-            getDualSoulCeremonyState,
-            dualSoulCeremonyCompleted,
-            isDualSoulWeapon,
-            playBloodPactCinematic,
-            openBloodPactRitualTool,
-            openDualSoulAwakeningResistance,
-            getDualSoulAwakeningRuntime,
-            dualSoulAwakeningPending,
-            openDualSoulConsequenceManager,
-            getDualSoulConsequenceState,
-            routePendingDualSoulConsequence,
-            recordDualSoulLoanUse,
-            finalizeDualSoulPossession,
-            awakenYamato,
-            awakenSpecialWeapon,
-            openSpecialWeaponAwakeningManager,
             useKekkijutsuItem,
             reloadWeaponItem,
             repairBreathingItems,
@@ -518,9 +434,6 @@ Hooks.once('ready', async () => {
             openRecoveryManager,
             openNpcVitals,
             attemptLastChance,
-            openCombatManeuverManager,
-            useCombatManeuver,
-            resolveCombatManeuverBonuses,
             recoveryBreathingLevel,
             hasRecoveryBreathing,
             recoveryFormDefinition,
@@ -529,7 +442,6 @@ Hooks.once('ready', async () => {
             openBreathingManager,
             openBreathingPassiveManager,
             openRulesProfileManager,
-            openRulesTableManager,
             openDamagePresetManager,
             openItemDamageProfileEditor,
             saveItemDamageProfile,
@@ -537,9 +449,6 @@ Hooks.once('ready', async () => {
             createGenericItem,
             genericItemData,
             openGenericItemCreator,
-            createSpecialWeapon,
-            specialWeaponData,
-            openSpecialWeaponCreator,
             openFormCreator,
             attemptSnowRestrictionEscape,
             triggerSnowOpportunityAttack,
@@ -549,8 +458,6 @@ Hooks.once('ready', async () => {
             slayerCurrentPdv,
             slayerMaxPdv,
             stabilizeSlayer,
-            openInterludeManager,
-            executeInterludeActivity,
             core: {
                 createCombatContext,
                 validateCombatContext,

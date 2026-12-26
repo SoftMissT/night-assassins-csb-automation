@@ -265,4 +265,17 @@ describe('Respiração da Água', () => {
         assert.equal(plan.action, 'ataque');
         assert.equal(plan.cost, 3);
     });
+
+    it('8ª Forma da Água persiste suppressResistanceTurns e 7ª/9ª alimentam Bloqueio e Esquiva no roll-service', async () => {
+        const eighth = buildWaterBreathingPlan('agua_08', 2, props);
+        const eighthState = parseWaterBreathingState(eighth.patch['system.props.resp_agua_estado']);
+        assert.equal(eighthState.pendingDamage.suppressResistanceTurns, 2);
+
+        const damageSrc = await readFile(new URL('../scripts/damage-service.mjs', import.meta.url), 'utf8');
+        assert.match(damageSrc, /breathingDamage\?\.suppressResistanceTurns/u);
+
+        const rollSrc = await readFile(new URL('../scripts/roll-service.mjs', import.meta.url), 'utf8');
+        assert.match(rollSrc, /Gota de Chuva/u);
+        assert.match(rollSrc, /Respingos de Água/u);
+    });
 });

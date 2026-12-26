@@ -5,9 +5,9 @@ import { activeMasterBattleParryGuard } from '../scripts/slayer/master-battle-pa
 import { applySlayerDamage } from '../scripts/status-engine.mjs';
 import { setupFoundryMocks } from './fixtures/foundry-mock.mjs';
 
-test('Aparar reduz antes do PDV temporário, não gasta Reação e dura uma vez por rodada', async () => {
+test('Aparar Homebrew fica desativado em Vanilla estrito', async () => {
     setupFoundryMocks();
-    const props = { nome_slayer: 'Mestre', classe_escolhida: 'classe_mb', nvl_num: 11,
+    const props = { nome_slayer: 'Mestre', na_vanilla_class: 'classe_mb', nvl_num: 11,
         for_display: 4, dex_display: 3, pdv_slayer_total_conta: 20, pdv_slayer_extra: 5 };
     const flags = {};
     const attackerFlags = {};
@@ -29,14 +29,7 @@ test('Aparar reduz antes do PDV temporário, não gasta Reação e dura uma vez 
     foundry.applications.api.DialogV2.wait = async () => { prompts++; return 'FOR'; };
     Roll.create = () => ({ evaluate: async () => ({ total: 2, toMessage: async () => {} }) });
     const context = { isAttack: true, sourceActorUuid: attacker.uuid, damageTypes: ['cortante'] };
-    assert.equal((await applySlayerDamage(actor, 6, context)).appliedDamage, 0);
-    assert.equal(props.pdv_slayer_extra, 5);
-    assert.equal(props.acoes_slayer_dados, undefined);
-    assert.equal(activeMasterBattleParryGuard(attacker).expiresAt.round, 2);
     assert.equal((await applySlayerDamage(actor, 6, context)).appliedDamage, 6);
-    assert.equal(prompts, 1);
-    game.combat.round = 2;
+    assert.equal(prompts, 0);
     assert.equal(activeMasterBattleParryGuard(attacker), null);
-    assert.equal((await applySlayerDamage(actor, 6, { ...context, damageTypes: ['venenoso'] })).appliedDamage, 6);
-    assert.equal(prompts, 1);
 });

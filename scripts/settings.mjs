@@ -13,30 +13,6 @@ export const SETTINGS = Object.freeze({
 });
 
 export function registerSettings() {
-    class RulesTableMenu extends foundry.applications.api.ApplicationV2 {
-        render() {
-            import('./rules-profile.mjs').then(({ openRulesTableManager }) => openRulesTableManager());
-            return this;
-        }
-    }
-    game.settings.registerMenu(MODULE_ID, 'rulesTableMenu', {
-        name: 'Regras da Mesa',
-        label: 'Configurar regras',
-        hint: 'Escolha Vanilla ou Homebrew para Metal da Nichirin, habilidades, origens e demais grupos.',
-        icon: 'fa-solid fa-book-open',
-        type: RulesTableMenu,
-        restricted: true,
-    });
-    game.settings.register(MODULE_ID, SETTINGS.rulesSelection, {
-        name: 'Regras da Mesa',
-        hint: 'Seleção granular das variantes e regras adicionais da mesa.',
-        scope: 'world',
-        config: false,
-        type: String,
-        default: '',
-        requiresReload: true,
-    });
-
     // Última versão do módulo cujos templates o GM já levou (ou recusou levar) ao mundo.
     game.settings.register(MODULE_ID, SETTINGS.templateSyncVersion, {
         scope: 'world',
@@ -45,15 +21,15 @@ export function registerSettings() {
         default: '',
     });
 
-    // Mantém a chave antiga registrada, mas oculta, até migrar mundos existentes.
+    // Chave legada, registrada mas oculta: mundos antigos ainda a guardam.
     game.settings.register(MODULE_ID, SETTINGS.rulesProfile, {
         name: 'Versão das regras (legado)',
-        hint: 'Migrada para Regras da Mesa.',
+        hint: 'Legado: o módulo agora usa apenas as regras Vanilla dos livros oficiais.',
         scope: 'world',
         config: false,
         type: String,
         choices: { vanilla: 'Vanilla · livros oficiais', homebrew: 'Homebrew · regras da mesa' },
-        default: 'homebrew',
+        default: 'vanilla',
         requiresReload: true,
     });
 

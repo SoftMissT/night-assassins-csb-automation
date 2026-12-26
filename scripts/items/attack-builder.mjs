@@ -9,7 +9,7 @@ import { actorKind } from '../actor-kind.mjs';
 import { chosenBreathing, formsForBreathing } from '../breathing-choice.mjs';
 import { canonicalBreathing } from '../breathing-contract.mjs';
 import { oniUnarmedProfile } from '../oni/progression-service.mjs';
-const WEAPON_TEMPLATE_IDS = new Set(['NAWeaponTpl00001', 'NASpecialWeaponTpl00001']);
+const WEAPON_TEMPLATE_IDS = new Set(['NAWeaponTpl00001']);
 const BREATH_TEMPLATE_ID = 'NABreathTpl00001';
 
 function itemsOf(actor) {

@@ -1,11 +1,7 @@
 import { MODULE_ID } from './constants.mjs';
-import { ruleVariant } from './rules-profile.mjs';
 import { FLAME_HEAT_FLAG, FLAME_STATE_KEY, parseFlameBreathingState } from './flame-breathing-service.mjs';
-import { FOX_PASSIVE_KEY, parseFoxPassive } from './fox-passive-service.mjs';
-import { METAL_FORGE_KEY, parseMetalForge } from './metal-forge-passive.mjs';
-import { parseSoundPassive, SOUND_PASSIVE_KEY } from './sound-passive-service.mjs';
+import { parseMistBreathingState } from './mist-breathing-service.mjs';
 import { parseWindBreathingState, WIND_STATE_KEY } from './wind-breathing-service.mjs';
-import { parseWindCurrent, WIND_CURRENT_KEY } from './wind-current-passive.mjs';
 
 /**
  * Resumo em texto puro dos acúmulos de passiva da ficha (Slayer e NPC).
@@ -17,20 +13,15 @@ export const EMPTY_PASSIVE_SUMMARY = 'Nenhum acúmulo ativo';
 const WIND_SCARS_KEY = 'resp_vento_cicatrizes';
 const FLAME_SUMMARY_KEY = 'resp_chamas_resumo';
 const SCAR_DAMAGE_TYPES = ['cortante', 'perfurante'];
-const SOUND_BPM_MAX = 200;
-const FOX_VEILS_MAX = 9;
 const FLAME_HEAT_MAX = 60;
 const BURNING_THRESHOLD = 5;
 
 const WATCHED_PROP_KEYS = Object.freeze([
     FLAME_STATE_KEY,
     FLAME_SUMMARY_KEY,
+    'resp_nevoa_estado',
     WIND_STATE_KEY,
     WIND_SCARS_KEY,
-    WIND_CURRENT_KEY,
-    SOUND_PASSIVE_KEY,
-    FOX_PASSIVE_KEY,
-    METAL_FORGE_KEY,
 ]);
 
 function int(value) {
@@ -69,58 +60,50 @@ function emberLine(heatMap) {
     return `Brasas Ardentes ${highest}${sources}${burning}`;
 }
 
-function windLines(props, always = false, { homebrew = true } = {}) {
+function windLines(props, always = false) {
     const wind = parseWindBreathingState(props[WIND_STATE_KEY]);
     const scars = Math.max(int(props[WIND_SCARS_KEY]), int(wind.scars));
-    const pending = SCAR_DAMAGE_TYPES.reduce((sum, type) => sum + int(wind.battleDamage?.[type]), 0);
-    const current = parseWindCurrent(props[WIND_CURRENT_KEY]);
+    const vitBonus = Math.min(4, int(wind.vitBonus));
+    const pending =
+        int(wind.battleDamage?.cutPierce) +
+        SCAR_DAMAGE_TYPES.reduce((sum, type) => sum + int(wind.battleDamage?.[type]), 0);
+    const pendingBleed = int(wind.battleDamage?.bleedInfection);
     const lines = [];
     if (scars > 0 || always) lines.push(`Cicatrizes ${scars}`);
+    if (vitBonus > 0) lines.push(`Resistência Vital +${vitBonus}`);
     if (pending > 0) lines.push(`Dano para Cicatrizes ${pending}`);
-    if (homebrew && (int(current.current) > 0 || always)) {
-        const mode = current.mode === 'uncontrolled' ? 'Descontrolado' : 'Controlado';
-        lines.push(`Corrente do Vendaval ${int(current.current)} (${mode})`);
-    }
+    if (pendingBleed > 0) lines.push(`Sangramento/Infecção ${pendingBleed}`);
     return lines;
 }
 
-function soundLine(props, always = false) {
-    const bpm = int(parseSoundPassive(props[SOUND_PASSIVE_KEY]).bpm);
-    return bpm > 0 || always ? `BPM ${Math.min(bpm, SOUND_BPM_MAX)}/${SOUND_BPM_MAX}` : null;
-}
+const MIST_PATTERN_LABELS = Object.freeze([
+    ['cyclone', 'Ciclone'],
+    ['stigma', 'Estigma'],
+    ['reflection', 'Reflexão'],
+]);
 
-function foxLines(props, always = false) {
-    const fox = parseFoxPassive(props[FOX_PASSIVE_KEY]);
-    const lines = [];
-    if (int(fox.veils) > 0 || always) lines.push(`Véus ${Math.min(int(fox.veils), FOX_VEILS_MAX)}/${FOX_VEILS_MAX}`);
-    if (fox.supreme?.active) lines.push(`Véu Supremo ${int(fox.supreme.remaining)} restante(s)`);
-    return lines;
-}
-
-function metalForgeLines(props, always = false) {
-    const forge = parseMetalForge(props[METAL_FORGE_KEY]);
-    const lines = [];
-    if (int(forge.temperature) > 0 || always) lines.push(`Temperatura da Forja ${int(forge.temperature)}`);
-    if (int(forge.whiteTurns) > 0) lines.push(`Metal Branco ${int(forge.whiteTurns)} turno(s)`);
-    return lines;
+function mistLine(props, always = false) {
+    const mist = parseMistBreathingState(props.resp_nevoa_estado);
+    const earned = MIST_PATTERN_LABELS.filter(([key]) => mist.patterns?.[key]?.earned).map(
+        ([, label]) => label
+    );
+    if (earned.length > 0) return `Padrões da Névoa ${earned.length}/3 (${earned.join(', ')})`;
+    return always ? 'Padrões da Névoa 0/3' : null;
 }
 
 /**
+ * Vanilla (livro base): Fogo Fátuo, Brasas, Cicatrizes, Resistência Vital e Padrões da Névoa.
  * @param {object} props props do Actor CSB (já com as mudanças pendentes aplicadas)
  * @param {object} [heatMap] flag `flameHeat` do próprio Actor (Brasas recebidas)
  * @param {Set<string>} [families] Respirações do personagem (`breathingFamilies`)
  * @returns {string}
  */
-export function buildPassiveSummary(props = {}, heatMap = {}, families = new Set(), { homebrew = true } = {}) {
-    // Vanilla (livro base): só Fogo Fátuo, Brasas e Cicatrizes existem. BPM, Véus, Corrente
-    // do Vendaval e Forja são Homebrew e não aparecem com Respirações em Vanilla.
+export function buildPassiveSummary(props = {}, heatMap = {}, families = new Set()) {
     const lines = [
         flameLine(props, families.has('chamas')),
         emberLine(heatMap),
-        ...windLines(props, families.has('vento'), { homebrew }),
-        homebrew ? soundLine(props, families.has('som')) : null,
-        ...(homebrew ? foxLines(props, families.has('raposa')) : []),
-        ...(homebrew ? metalForgeLines(props, families.has('metal')) : []),
+        mistLine(props, families.has('nevoa')),
+        ...windLines(props, families.has('vento')),
     ].filter(Boolean);
     return lines.length ? lines.join(' · ') : EMPTY_PASSIVE_SUMMARY;
 }
@@ -137,10 +120,6 @@ function pendingHeatMap(actor, changes) {
  * Hook `preUpdateActor`: injeta o resumo na MESMA gravação que mexe num acúmulo.
  * Uma gravação e um render, em vez de gravar o resumo depois (cascata medida no QA).
  */
-function homebrewBreathing() {
-    try { return ruleVariant('respiracao') !== 'vanilla'; } catch { return true; }
-}
-
 export function injectPassiveSummary(actor, changes) {
     const props = actor?.system?.props;
     if (!props || !changes || typeof changes !== 'object') return;
@@ -151,7 +130,7 @@ export function injectPassiveSummary(actor, changes) {
     const nextProps = { ...props };
     for (const key of WATCHED_PROP_KEYS)
         if (Object.hasOwn(flat, `system.props.${key}`)) nextProps[key] = flat[`system.props.${key}`];
-    const summary = buildPassiveSummary(nextProps, pendingHeatMap(actor, changes), breathingFamilies(actor.items), { homebrew: homebrewBreathing() });
+    const summary = buildPassiveSummary(nextProps, pendingHeatMap(actor, changes), breathingFamilies(actor.items));
     if (summary !== props[PASSIVE_SUMMARY_KEY])
         foundry.utils.setProperty(changes, `system.props.${PASSIVE_SUMMARY_KEY}`, summary);
 }
@@ -164,8 +143,7 @@ export async function refreshPassiveSummaryForItem(item) {
     const summary = buildPassiveSummary(
         actor.system.props,
         actor.getFlag?.(MODULE_ID, FLAME_HEAT_FLAG) ?? {},
-        breathingFamilies(actor.items),
-        { homebrew: homebrewBreathing() }
+        breathingFamilies(actor.items)
     );
     if (summary !== actor.system.props[PASSIVE_SUMMARY_KEY])
         await actor.update({ [`system.props.${PASSIVE_SUMMARY_KEY}`]: summary }, { naCsbAutomation: true });
@@ -180,8 +158,7 @@ export async function backfillPassiveSummaries(actors = []) {
         const summary = buildPassiveSummary(
             props,
             actor.getFlag?.(MODULE_ID, FLAME_HEAT_FLAG) ?? {},
-            breathingFamilies(actor.items),
-            { homebrew: homebrewBreathing() }
+            breathingFamilies(actor.items)
         );
         if (summary !== props[PASSIVE_SUMMARY_KEY])
             updates.push({ _id: actor.id, [`system.props.${PASSIVE_SUMMARY_KEY}`]: summary });

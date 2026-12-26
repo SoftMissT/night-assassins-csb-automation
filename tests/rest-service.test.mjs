@@ -169,3 +169,25 @@ test('Oni com Regeneração Suprimida recupera PDK, mas não PDV', () => {
         assert.ok(rest.pdrRecovered > 0, tier);
     }
 });
+
+test('Sangue Especial consolida Cicatrizes e Resistência Vital no Descanso Completo e Profunda, não no de Campo', () => {
+    const props = baseProps({
+        resp_vento_cicatrizes: 0,
+        resp_vento_estado: JSON.stringify({
+            version: 1,
+            scars: 0,
+            vitBonus: 0,
+            battleDamage: { cutPierce: 65, bleedInfection: 50 },
+        }),
+    });
+    const field = buildRestPatch(props, { tier: 'field', fieldPdvRoll: 4, record: {} });
+    assert.equal(field.patch['system.props.resp_vento_cicatrizes'], undefined);
+    for (const tier of ['complete', 'deep']) {
+        const rest = buildRestPatch(props, { tier, record: {} });
+        assert.equal(rest.patch['system.props.resp_vento_cicatrizes'], 2, tier);
+        const state = JSON.parse(rest.patch['system.props.resp_vento_estado']);
+        assert.equal(state.scars, 2, tier);
+        assert.equal(state.vitBonus, 2, tier);
+        assert.deepEqual(state.battleDamage, { cutPierce: 0, bleedInfection: 0 }, tier);
+    }
+});

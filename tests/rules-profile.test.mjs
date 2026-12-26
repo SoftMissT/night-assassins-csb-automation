@@ -8,13 +8,10 @@ import {
     getRulesProfile,
     isHomebrewExtra,
     isRulesStatusSelectable,
-    migrateRulesSelection,
     openRulesProfileManager,
-    openRulesTableManager,
     preserveVanillaSelectionsOnTemplateReload,
     ruleStatusCatalog,
     ruleVariant,
-    saveRulesSelection,
     sheetRuleFlags,
     vanillaClassFromHomebrew,
     vanillaClassRank,
@@ -45,7 +42,7 @@ test('atualizar template CSB preserva as escolhas Vanilla gravadas abaixo dos de
     assert.equal(ordinary.system.props.na_vanilla_origin, '');
 });
 
-test('registra seleção mundial e mantém oculto o perfil legado', () => {
+test('registra só o perfil legado oculto; o seletor Regras da Mesa saiu', () => {
     const previous = globalThis.game;
     const previousFoundry = globalThis.foundry;
     try {
@@ -58,22 +55,17 @@ test('registra seleção mundial e mantém oculto o perfil legado', () => {
             get(_id, key) { return key === SETTINGS.rulesProfile ? 'vanilla' : undefined; },
         } };
         registerSettings();
-        assert.equal(menus.get('rulesTableMenu').restricted, true);
-        assert.equal(menus.get('rulesTableMenu').name, 'Regras da Mesa');
-        const selection = registered.get(SETTINGS.rulesSelection);
+        assert.equal(menus.size, 0);
+        assert.equal(registered.has(SETTINGS.rulesSelection), false);
         const legacy = registered.get(SETTINGS.rulesProfile);
-        assert.equal(selection.scope, 'world');
-        assert.equal(selection.config, false);
-        assert.equal(selection.default, '');
-        assert.equal(selection.requiresReload, true);
         assert.equal(legacy.scope, 'world');
         assert.equal(legacy.config, false);
+        assert.equal(legacy.default, 'vanilla');
         assert.deepEqual(Object.keys(legacy.choices), ['vanilla', 'homebrew']);
         assert.equal(getRulesProfile(), 'vanilla');
         assert.equal(effectiveRulesAbility({ hab_escolhida: 'hab_escolhida_tato', na_vanilla_ability: 'hab_escolhida_audicao' }),
             'hab_escolhida_audicao');
         assert.equal(effectiveRulesAbility({ hab_escolhida: 'hab_escolhida_audicao' }), '');
-        assert.equal(effectiveRulesAbility({ hab_escolhida: 'hab_escolhida_tato' }, 'homebrew'), 'hab_escolhida_tato');
     } finally { globalThis.game = previous; globalThis.foundry = previousFoundry; }
 });
 
@@ -128,134 +120,49 @@ test('Marechi usa nível do NPC e Metal Preto aplica o bônus; a seleção exige
 });
 
 test('vanilla limita novos status e mantém os ativos anteriores removíveis', () => {
-    const vanilla = ruleStatusCatalog({ profile: 'vanilla', active: ['distraido'] }).map(entry => entry.key);
+    const vanilla = ruleStatusCatalog({ active: ['distraido'] }).map(entry => entry.key);
     assert.ok(vanilla.includes('sangramento'));
     assert.ok(vanilla.includes('distraido'));
     assert.ok(!vanilla.includes('desorientado'));
-    assert.equal(isRulesStatusSelectable('distraido', 'vanilla'), false);
-    assert.equal(isRulesStatusSelectable('distraido', 'homebrew'), true);
+    assert.equal(isRulesStatusSelectable('distraido'), false);
+    assert.equal(isRulesStatusSelectable('sangramento'), true);
 });
 
-test('migra o perfil legado uma vez, sem perder a escolha vanilla existente', async () => {
-    const previous = globalThis.game;
-    let stored = '';
-    let writes = 0;
-    try {
-        globalThis.game = { settings: {
-            get(_module, key) {
-                if (key === SETTINGS.rulesSelection) return stored;
-                if (key === SETTINGS.rulesProfile) return 'vanilla';
-            },
-            async set(_module, key, value) {
-                assert.equal(key, SETTINGS.rulesSelection);
-                stored = value;
-                writes += 1;
-            },
-        } };
-        const first = await migrateRulesSelection();
-        const second = await migrateRulesSelection();
-        const migrated = JSON.parse(stored);
-        assert.equal(first.migrated, true);
-        assert.equal(second.migrated, false);
-        assert.equal(writes, 1);
-        assert.equal(migrated.metal, 'vanilla');
-        assert.equal(migrated.habilidades, 'vanilla');
-        assert.equal(migrated.propriedades.nitoryu, 'vanilla');
-        assert.equal(migrated.propriedades.sojutsu, false);
-        assert.equal(Object.hasOwn(migrated, 'sojutsu'), false);
-        assert.equal(migrated.sonhos, true);
-        assert.equal(migrated.raposa, true);
-    } finally { globalThis.game = previous; }
-});
-
-test('seleção granular mantém variantes independentes, propriedades e extras', () => {
+test('regras estritas: variante sempre vanilla, extras nunca ligam e seleção é completa', () => {
     const previous = globalThis.game;
     try {
-        globalThis.game = { settings: { get(_module, key) {
-            if (key === SETTINGS.rulesSelection) return JSON.stringify({
-                metal: 'vanilla', habilidades: 'homebrew', classes: 'vanilla',
-                propriedades: { nitoryu: 'vanilla', morote: 'homebrew', sojutsu: false },
-                raposa: false,
-            });
-            if (key === SETTINGS.rulesProfile) return 'vanilla';
-        } } };
+        globalThis.game = { settings: { get: () => JSON.stringify({ metal: 'homebrew', raposa: true }) } };
         assert.equal(ruleVariant('metal'), 'vanilla');
-        assert.equal(ruleVariant('ability'), 'homebrew');
-        assert.equal(ruleVariant('nitoryu'), 'vanilla');
-        assert.equal(ruleVariant('morote'), 'homebrew');
+        assert.equal(ruleVariant('habilidades'), 'vanilla');
         assert.equal(ruleVariant('propriedades'), null);
-        assert.equal(getRuleSelection('classes'), 'vanilla');
-        assert.equal(isHomebrewExtra('raposa'), false);
-        assert.equal(isHomebrewExtra('sonhos'), true);
-        assert.equal(isHomebrewExtra('sojutsu'), false);
+        assert.equal(ruleVariant('nitoryu'), 'vanilla');
+        assert.equal(ruleVariant('desconhecido'), null);
+        for (const key of ['raposa', 'sonhos', 'sojutsu', 'olhos_escarlate', 'veus', 'corrente'])
+            assert.equal(isHomebrewExtra(key), false, key);
+        const selection = getRuleSelection();
+        assert.equal(selection.metal, 'vanilla');
+        assert.equal(selection.classes, 'vanilla');
+        assert.equal(selection.propriedades.nitoryu, 'vanilla');
+        assert.equal(selection.propriedades.sojutsu, false);
         assert.equal(getRuleSelection('sojutsu'), false);
-        assert.equal(Object.hasOwn(getRuleSelection(), 'sojutsu'), false);
-        assert.equal(getRulesProfile(), 'homebrew');
+        assert.equal(getRuleSelection('metal'), 'vanilla');
+        assert.equal(getRuleSelection('inexistente'), undefined);
+        assert.equal(getRulesProfile(), 'vanilla');
+        const flags = sheetRuleFlags();
+        assert.equal(flags.na_regras_metal, 1);
+        assert.equal(flags.na_regras_propriedades_nitoryu, 1);
+        assert.equal(flags.na_rules_vanilla, 1);
     } finally { globalThis.game = previous; }
 });
 
 test('classe Homebrew migra para a escolha Vanilla quando as chaves coincidem', () => {
-    const previous = globalThis.game;
-    try {
-        globalThis.game = { settings: { get: (_module, key) => key === SETTINGS.rulesSelection
-            ? JSON.stringify({ classes: 'vanilla' }) : undefined } };
-        assert.equal(vanillaClassFromHomebrew({ classe_escolhida: 'classe_mb' }), 'classe_mb');
-        assert.equal(
-            vanillaClassFromHomebrew({ classe_escolhida: 'classe_mb', na_vanilla_class: 'classe_kakushi' }),
-            ''
-        );
-        assert.equal(vanillaClassFromHomebrew({ classe_escolhida: 'classe_mb' }, 'oni'), '');
-        globalThis.game.settings.get = (_module, key) => key === SETTINGS.rulesSelection
-            ? JSON.stringify({ classes: 'homebrew' }) : undefined;
-        assert.equal(vanillaClassFromHomebrew({ classe_escolhida: 'classe_mb' }), '');
-    } finally {
-        globalThis.game = previous;
-    }
-});
-
-test('flags CSB refletem cada grupo e propriedade, mantendo o alias legado só no perfil total vanilla', () => {
-    const previous = globalThis.game;
-    try {
-        globalThis.game = { settings: { get: (_module, key) => key === SETTINGS.rulesSelection
-            ? JSON.stringify({ metal: 'vanilla', propriedades: { nitoryu: 'vanilla' } })
-            : undefined } };
-        const flags = sheetRuleFlags();
-        assert.equal(flags.na_regras_metal, 1);
-        assert.equal(flags.na_regras_propriedades_nitoryu, 1);
-        assert.equal(flags.na_regras_propriedades_ryoto, 0);
-        assert.equal(flags.na_regras_habilidades, 0);
-        assert.equal(flags.na_rules_vanilla, 0);
-    } finally { globalThis.game = previous; }
-});
-
-test('Sōjutsu fica desativado por padrão, sem desativar os extras antigos', () => {
-    const previous = globalThis.game;
-    try {
-        globalThis.game = { settings: { get: () => undefined } };
-        const selection = getRuleSelection();
-        assert.equal(selection.propriedades.sojutsu, false);
-        assert.equal(Object.hasOwn(selection, 'sojutsu'), false);
-        assert.equal(isHomebrewExtra('sojutsu'), false);
-        assert.equal(isHomebrewExtra('sonhos'), true);
-        assert.equal(isHomebrewExtra('raposa'), true);
-    } finally { globalThis.game = previous; }
-});
-
-test('salvar regras exige GM, valida schema e preserva grupos omitidos', async () => {
-    const previous = globalThis.game;
-    let stored = JSON.stringify({ metal: 'vanilla', habilidades: 'vanilla', raposa: false });
-    try {
-        globalThis.game = { user: { isGM: false }, settings: { get: (_module, key) => key === SETTINGS.rulesSelection ? stored : undefined,
-            async set(_module, _key, value) { stored = value; } } };
-        assert.deepEqual(await saveRulesSelection({ metal: 'homebrew' }), { ok: false, reason: 'gm-required' });
-        globalThis.game.user.isGM = true;
-        assert.deepEqual(await saveRulesSelection({ metal: 'invalid' }), { ok: false, reason: 'invalid-selection' });
-        const result = await saveRulesSelection({ metal: 'homebrew' });
-        assert.equal(result.ok, true);
-        assert.equal(result.selection.metal, 'homebrew');
-        assert.equal(result.selection.habilidades, 'vanilla');
-        assert.equal(result.selection.raposa, false);
-    } finally { globalThis.game = previous; }
+    assert.equal(vanillaClassFromHomebrew({ classe_escolhida: 'classe_mb' }), 'classe_mb');
+    assert.equal(
+        vanillaClassFromHomebrew({ classe_escolhida: 'classe_mb', na_vanilla_class: 'classe_kakushi' }),
+        ''
+    );
+    assert.equal(vanillaClassFromHomebrew({ classe_escolhida: 'classe_mb' }, 'oni'), '');
+    assert.equal(vanillaClassFromHomebrew({ classe_escolhida: 'classe_inexistente' }), '');
 });
 
 test('Salvar na ficha grava somente as escolhas vanilla e fechar não grava', async () => {
@@ -267,7 +174,7 @@ test('Salvar na ficha grava somente as escolhas vanilla e fechar não grava', as
         async update(patch) { saved.push(patch); },
     };
     try {
-        globalThis.game = { settings: { get: () => 'vanilla' } };
+        globalThis.game = { user: { isGM: false }, settings: { get: () => 'vanilla' } };
         let action = 'close';
         globalThis.foundry = { applications: { api: { DialogV2: { async wait(config) {
             assert.match(config.content, /Metal da Alvorada/);
@@ -290,93 +197,7 @@ test('Salvar na ficha grava somente as escolhas vanilla e fechar não grava', as
     } finally { Object.assign(globalThis, previous); }
 });
 
-test('dono do Slayer só pode alterar escolhas da ficha que estão em Vanilla em perfil misto', async () => {
-    const previous = { game: globalThis.game, foundry: globalThis.foundry, ui: globalThis.ui };
-    const updates = [];
-    const actor = {
-        name: 'Slayer de QA', isOwner: true,
-        system: { props: { nvl_pj: 'nvl_3', pdv_slayer_total_valor: 20, na_vanilla_origin: 'origem_aldeao' } },
-        async update(patch) { updates.push(patch); },
-    };
-    try {
-        globalThis.game = {
-            user: { isGM: false },
-            settings: {
-                get: (_module, key) => key === SETTINGS.rulesSelection
-                    ? JSON.stringify({ metal: 'vanilla', habilidades: 'homebrew', origens: 'homebrew', classes: 'homebrew' })
-                    : undefined,
-            },
-        };
-        globalThis.ui = { notifications: { info: assert.fail, warn: assert.fail } };
-        globalThis.foundry = { applications: { api: { DialogV2: { async wait(config) {
-            assert.equal(config.window.title, 'Escolhas Vanilla');
-            assert.match(config.content, /<select name="metal">/u);
-            assert.doesNotMatch(config.content, /<select name="(origin|class|ability)">/u);
-            return config.buttons[0].callback(null, { form: { elements: {
-                metal: { value: 'metal_alvorada' }, origin: { value: 'origem_isolado' },
-            } } });
-        } } } } };
-        await openRulesProfileManager({ actor });
-        assert.deepEqual(updates, [{ 'system.props.na_vanilla_metal': 'metal_alvorada' }]);
-    } finally { Object.assign(globalThis, previous); }
-});
-
-test('Regras da Mesa salva categorias no mundo e escolhas vanilla da ficha só para o GM', async () => {
-    const previous = { game: globalThis.game, foundry: globalThis.foundry, ui: globalThis.ui };
-    let stored = '';
-    const actorUpdates = [];
-    const actor = {
-        name: 'NPC de QA', isOwner: true,
-        system: { props: { npc_nome: 'NPC', na_vanilla_metal: '', na_vanilla_origin: '' } },
-        async update(patch) { actorUpdates.push(patch); },
-    };
-    try {
-        globalThis.game = {
-            user: { isGM: true },
-            settings: {
-                get: (_module, key) => key === SETTINGS.rulesSelection ? stored : undefined,
-                async set(_module, _key, value) { stored = value; },
-            },
-        };
-        globalThis.ui = { notifications: { info() {}, warn: assert.fail } };
-        globalThis.foundry = { applications: { api: { DialogV2: { async wait(config) {
-            assert.ok(config.classes.includes('na-table-rules-window'));
-            assert.match(config.content, /<fieldset class="na-table-rule">\s*<legend>Metal da Nichirin<\/legend>/u);
-            assert.match(config.content, /<span class="na-table-rule-label" aria-hidden="true">Metal da Nichirin<\/span>/u);
-            assert.match(config.content, /name="rule_metal" value="homebrew" checked/u);
-            assert.match(config.content, /<details><summary>Extras da mesa<\/summary>/u);
-            const elements = {};
-            for (const key of ['metal','habilidades','origens','status','classes','acoes','dano','vida_morte','respiracao','progressao'])
-                elements['rule_' + key] = { value: key === 'metal' || key === 'origens' ? 'vanilla' : 'homebrew' };
-            for (const key of ['nitoryu','ryoto','morote','acuidade','concussao','manejavel','municiada','precisao'])
-                elements['property_' + key] = { value: 'homebrew' };
-            for (const key of ['sonhos','raposa','forja_viva','corrente','brasas','veus','extras_pedra','extras_nevoa','extras_neve','troca_equivalente','olhos_escarlate'])
-                elements['extra_' + key] = { checked: key !== 'raposa' };
-            Object.assign(elements, {
-                property_sojutsu: { checked: true },
-                actor_metal: { value: 'metal_alvorada' },
-                actor_origin: { value: 'origem_aldeao' },
-                actor_class: { value: '' },
-            });
-            const save = config.buttons.find(button => button.action === 'save');
-            return save.callback(null, { form: { elements } });
-        } } } } };
-
-        const result = await openRulesTableManager({ actor });
-        assert.equal(result.ok, true);
-        assert.equal(result.selection.metal, 'vanilla');
-        assert.equal(result.selection.habilidades, 'homebrew');
-        assert.equal(result.selection.propriedades.sojutsu, true);
-        assert.equal(result.selection.raposa, false);
-        assert.deepEqual(actorUpdates, [{
-            'system.props.na_vanilla_metal': 'metal_alvorada',
-            'system.props.na_vanilla_origin': 'origem_aldeao',
-        }]);
-        assert.equal(JSON.parse(stored).propriedades.sojutsu, true);
-    } finally { Object.assign(globalThis, previous); }
-});
-
-test('Regras da Mesa oferece as classes Oni Vanilla e grava a escolha na ficha', async () => {
+test('escolhas Oni não oferecem habilidade e formação inválida não grava', async () => {
     const previous = { game: globalThis.game, foundry: globalThis.foundry, ui: globalThis.ui };
     const updates = [];
     const actor = {
@@ -384,61 +205,50 @@ test('Regras da Mesa oferece as classes Oni Vanilla e grava a escolha na ficha',
         system: { props: { nome_oni: 'Oni', oni_especializacao_id: 'oni_especializacao_titan' } },
         async update(patch) { updates.push(patch); },
     };
-    const vanillaClass = 'oni_especializacao_titan';
     try {
-        globalThis.game = {
-            user: { isGM: true },
-            settings: {
-                get: (_module, key) => key === SETTINGS.rulesSelection
-                    ? JSON.stringify({ classes: 'vanilla' }) : undefined,
-                async set() {},
-            },
-        };
+        globalThis.game = { user: { isGM: true } };
         globalThis.ui = { notifications: { info() {}, warn: assert.fail } };
         globalThis.foundry = { applications: { api: { DialogV2: { async wait(config) {
             assert.match(config.content, /Titan/);
             assert.match(config.content, /Mestre da Recuperação/);
-            assert.match(config.content, /crítico natural 19\+/);
-            assert.doesNotMatch(config.content, /Mestre de Batalha/);
-            const elements = Object.fromEntries(
-                ['metal','habilidades','origens','status','classes','acoes','dano','vida_morte','respiracao','progressao']
-                    .map(key => [`rule_${key}`, { value: key === 'classes' ? 'vanilla' : 'homebrew' }])
-            );
-            Object.assign(elements, {
-                property_sojutsu: { checked: false },
-                actor_metal: { value: '' }, actor_origin: { value: '' }, actor_class: { value: vanillaClass },
-            });
+            assert.doesNotMatch(config.content, /name="ability"/u);
             return config.buttons.find(button => button.action === 'save')
-                .callback(null, { form: { elements } });
+                .callback(null, { form: { elements: {
+                    metal: { value: '' }, origin: { value: '' },
+                    class: { value: 'oni_especializacao_titan' },
+                } } });
         } } } } };
-        const result = await openRulesTableManager({ actor });
+        const result = await openRulesProfileManager({ actor });
         assert.equal(result.ok, true);
-        assert.deepEqual(updates, [{ 'system.props.na_vanilla_class': vanillaClass }]);
+        assert.deepEqual(updates, [{
+            'system.props.na_vanilla_metal': '',
+            'system.props.na_vanilla_origin': '',
+            'system.props.na_vanilla_class': 'oni_especializacao_titan',
+        }]);
     } finally { Object.assign(globalThis, previous); }
 });
 
-test('Regras da Mesa bloqueia abertura por jogador antes de criar o diálogo', async () => {
+test('perfil Vanilla rejeita Metal Preto sem Descendente sem atualizar a ficha', async () => {
     const previous = { game: globalThis.game, foundry: globalThis.foundry, ui: globalThis.ui };
-    let warned = '';
+    const updates = [];
+    const warnings = [];
+    const actor = {
+        name: 'Slayer de QA', isOwner: true,
+        system: { template: 'naslayertpl00001', props: { nvl_pj: 'nvl_3' } },
+        async update(patch) { updates.push(patch); },
+    };
     try {
-        globalThis.game = { user: { isGM: false } };
-        globalThis.ui = { notifications: { warn: value => { warned = value; } } };
-        globalThis.foundry = { applications: { api: { DialogV2: { wait: assert.fail } } } };
-        assert.equal(await openRulesTableManager(), undefined);
-        assert.match(warned, /exclusivo do GM/u);
+        globalThis.game = { user: { isGM: true } };
+        globalThis.ui = { notifications: { info() {}, warn: value => warnings.push(value) } };
+        globalThis.foundry = { applications: { api: { DialogV2: { async wait(config) {
+            return config.buttons.find(button => button.action === 'save')
+                .callback(null, { form: { elements: {
+                    metal: { value: 'metal_preto' }, origin: { value: 'origem_aldeao' },
+                    ability: { value: '' }, class: { value: '' },
+                } } });
+        } } } } };
+        await openRulesProfileManager({ actor });
+        assert.deepEqual(updates, []);
+        assert.match(warnings[0], /Metal Preto/u);
     } finally { Object.assign(globalThis, previous); }
-});
-
-test('Respirações em Vanilla desligam os extras que o livro base não tem', () => {
-    const previous = globalThis.game;
-    try {
-        globalThis.game = { settings: { get: (_module, key) => key === SETTINGS.rulesSelection
-            ? JSON.stringify({ respiracao: 'vanilla' })
-            : undefined } };
-        for (const key of ['raposa', 'veus', 'corrente', 'forja_viva', 'extras_pedra', 'extras_nevoa', 'extras_neve', 'sonhos', 'troca_equivalente'])
-            assert.equal(isHomebrewExtra(key), false, `${key} não existe no livro base`);
-        // O livro base tem Brasas (Esquentar, p. 41) e Olhos Escarlate (p. 65).
-        assert.equal(isHomebrewExtra('brasas'), true);
-        assert.equal(isHomebrewExtra('olhos_escarlate'), true);
-    } finally { globalThis.game = previous; }
 });

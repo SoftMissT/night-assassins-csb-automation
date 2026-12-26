@@ -209,6 +209,54 @@ for (const mode of ['normal', 'lastChance']) {
     });
 }
 
+it('Reflexão da Névoa concede Vantagem na Respiração da Recuperação e consome apenas o benefício', async () => {
+    setupFoundryMocks();
+    const mistState = {
+        version: 1,
+        patterns: {
+            cyclone: { earned: false, benefitAvailable: false, turnsRemaining: 0 },
+            stigma: { earned: false, benefitAvailable: false, turnsRemaining: 0 },
+            reflection: { earned: true, benefitAvailable: true, turnsRemaining: 1 },
+        },
+    };
+    const props = baseProps({
+        nvl_num: 4,
+        pdv_slayer_dano_tomado: 10,
+        pdr_slayer_gasto_valor: 0,
+        resp_nevoa_estado: JSON.stringify(mistState),
+    });
+    const actor = {
+        isOwner: true,
+        system: { props },
+        update: async (patch) => {
+            for (const [key, value] of Object.entries(patch))
+                props[key.replace('system.props.', '')] = value;
+        },
+    };
+    game.user.character = actor;
+    foundry.applications.api.DialogV2.wait = async (dialog) =>
+        dialog.buttons.find(({ action }) => action === 'pdv').callback();
+    ChatMessage.create = async () => {};
+    const formulas = [];
+    const flavors = [];
+    globalThis.Roll = class {
+        constructor(formula) {
+            formulas.push(formula);
+            this.total = 20;
+            this.dice = [{ results: [{ result: 16, active: true }, { result: 4, active: false }] }];
+        }
+        async evaluate() { return this; }
+        async toMessage(data) { flavors.push(data?.flavor ?? ''); }
+    };
+    const result = await openRecoveryManager();
+    assert.equal(result.success, true);
+    assert.equal(formulas[0], '2d20kh1 + 4');
+    assert.match(flavors[0], /Reflexão da Névoa/u);
+    const afterMist = JSON.parse(props.resp_nevoa_estado);
+    assert.equal(afterMist.patterns.reflection.earned, true);
+    assert.equal(afterMist.patterns.reflection.benefitAvailable, false);
+});
+
 const normalCases = [
     { label: '54 de 105 PDV e PDR cheio', damage: 51, spent: 0, choice: 'pdv', enabled: ['pdv'], pdv: 6 },
     { label: 'um único PDV perdido e 18 PDR gastos', damage: 1, spent: 18, choice: 'pdv', enabled: ['pdv'], pdv: 1 },

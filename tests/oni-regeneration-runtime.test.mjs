@@ -43,7 +43,7 @@ describe('oni regeneration runtime', () => {
         assert.match(patch['system.props.acoes_oni_dados'], /"especial":1/);
     });
 
-    it('N13 regenera VIT automaticamente no início do próprio turno', async () => {
+    it('N13 não aplica regeneração automática em Vanilla, mas reseta flag de turno', async () => {
         let updateCombat;
         globalThis.Hooks = { on: (name, callback) => name === 'updateCombat' && (updateCombat = callback) };
         const actor = makeActor({
@@ -59,7 +59,7 @@ describe('oni regeneration runtime', () => {
         updateCombat({ started: true, combatant: { actor } }, { turn: 1 });
         await new Promise((resolve) => setTimeout(resolve, 0));
 
-        assert.equal(patch['system.props.pdv_oni_curado'], 8);
+        assert.equal(patch['system.props.pdv_oni_curado'], undefined);
         assert.equal(patch['system.props.oni_regeneracao_usada_turno'], false);
     });
 });

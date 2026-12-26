@@ -1,7 +1,7 @@
 import { MASTER_BATTLE_BLEEDING, MODULE_ID } from './constants.mjs';
 import { parseNumber } from './parsing.mjs';
 import { resolveSheetAttribute } from './sheet-attributes.mjs';
-import { isHomebrewExtra, ruleVariant, vanillaRuleSelection } from './rules-profile.mjs';
+import { ruleVariant, vanillaRuleSelection } from './rules-profile.mjs';
 import { applySlayerDamage, buildWindBattleDamagePatch, recordResolvedPdvLoss } from './status-engine.mjs';
 import { mitigateBreathingPassiveDamage } from './breathing-defense.mjs';
 import { addFlameEnemyHeat, FLAME_HEAT_FLAG } from './flame-breathing-service.mjs';
@@ -26,6 +26,12 @@ const REQUEST_TIMEOUT_MS = 60000;
 
 const pendingRequests = new Map();
 const interceptingDamage = new Set();
+
+// "Recusar" no pedido de dano é decisão do GM, não falha: o erro leva esta marca
+// para quem chamou avisar a mesa sem console.error.
+const DAMAGE_DECLINED = 'naDamageDeclined';
+const declinedDamageError = (message) => Object.assign(new Error(message), { [DAMAGE_DECLINED]: true });
+export const isDeclinedDamage = (error) => error?.[DAMAGE_DECLINED] === true;
 
 export const DAMAGE_TYPES = Object.freeze([
     ['cortante', 'Cortante'],
@@ -98,7 +104,7 @@ function normalizeDamageContext(context = {}) {
             context.flame && typeof context.flame === 'object'
                 ? {
                       sourceId: String(context.flame.sourceId ?? '').slice(0, 64),
-                      heat: Math.max(0, Math.min(5, Math.trunc(Number(context.flame.heat) || 0))),
+                      heat: Math.max(0, Math.min(60, Math.trunc(Number(context.flame.heat) || 0))),
                       knockdownDc: Math.max(0, Math.min(1000, Math.trunc(Number(context.flame.knockdownDc) || 0))),
                       blockPenalty: Math.max(
                           -10,
@@ -125,7 +131,6 @@ function normalizeDamageContext(context = {}) {
 }
 
 async function applyFlameAfterDamage(actor, context, appliedDamage) {
-    if (!isHomebrewExtra('brasas')) return null;
     const flame = context.flame;
     if (!flame?.sourceId || flame.heat < 1) return null;
     const heatMap = actor.getFlag?.(MODULE_ID, FLAME_HEAT_FLAG) ?? {};
@@ -138,9 +143,7 @@ async function applyFlameAfterDamage(actor, context, appliedDamage) {
     const exhaustionKey = `${prefix}_exaustao`;
     const props = actor.system?.props ?? {};
     const status = parseStatusState(props[dataKey]);
-    const thresholdExhaustion = heat.thresholds.filter((value) =>
-        [5, 20, 40].includes(value)
-    ).length;
+    const thresholdExhaustion = heat.thresholds.filter((value) => [5, 20, 40].includes(value)).length;
     const conditionalExhaustion =
         flame.exhaustionOnHit +
         (flame.exhaustionOverDamage > 0 && appliedDamage > flame.exhaustionOverDamage ? 1 : 0);
@@ -522,6 +525,7 @@ async function handleDamageRequest(message) {
         if (!approval?.approved) {
             emitResult(message.requesterId, message.requestId, {
                 ok: false,
+                declined: true,
                 error: `O GM recusou o pedido de ${amount} de dano em ${actor.name}.`,
             });
             return;
@@ -598,7 +602,8 @@ function handleDamageResponse(message) {
     if (!pending) return;
     clearTimeout(pending.timeoutId);
     pendingRequests.delete(message.requestId);
-    message.ok ? pending.resolve(message) : pending.reject(new Error(message.error));
+    if (message.ok) pending.resolve(message);
+    else pending.reject(message.declined === true ? declinedDamageError(message.error) : new Error(message.error));
 }
 
 export function registerDamageRelay() {
@@ -667,7 +672,7 @@ export async function applyOniDamage(actor, amount, rawContext = {}) {
                 currentDamage,
                 context
             );
-            if (!approval?.approved) throw new Error(`O dano em ${actor.name} foi cancelado.`);
+            if (!approval?.approved) throw declinedDamageError(`O GM recusou o dano em ${actor.name}.`);
             breakdown = { normalDamage: approval.normalDamage, woundDamage: approval.woundDamage };
             resolution = approval;
         }

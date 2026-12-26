@@ -15,26 +15,18 @@ function itemFromApp(app) {
 }
 export function itemHudMarkup(item) {
     const kind = itemSheetKind(item);
-    if (kind !== 'arma' && kind !== 'especial') return '';
+    if (kind !== 'arma') return '';
     const props = item?.system?.props ?? {};
     const locked = item?.isOwner || globalThis.game?.user?.isGM ? '' : ' disabled';
-    const save =
-        kind === 'arma'
-            ? `<button type="button" class="na-item-action" data-na-item-action="save"${locked}><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Salvar dano</span></button>`
-            : '';
+    const save = `<button type="button" class="na-item-action" data-na-item-action="save"${locked}><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Salvar dano</span></button>`;
     const reload =
         Number(props.arma_municao_capacidade) > 0
             ? '<button type="button" class="na-item-action" data-na-item-action="reload" title="Recarregar munição"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Recarregar</span></button>'
-            : '';
-    const abilities =
-        kind === 'especial'
-            ? '<button type="button" class="na-item-action" data-na-item-action="abilities" title="Abrir painel de habilidades da arma especial"><i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i><span>Habilidades</span></button>'
             : '';
     return `<div class="na-item-toolbar" data-na-item-toolbar="true" aria-label="Ações rápidas do Item">
       <span class="na-item-toolbar-label"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Ações do Item</span>
       <button type="button" class="na-item-action na-item-action-primary" data-na-item-action="roll"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i><span>Rolar ataque</span></button>
       <button type="button" class="na-item-action" data-na-item-action="damage"><i class="fa-solid fa-burst" aria-hidden="true"></i><span>Rolar dano</span></button>
-      ${abilities}
       ${save}
       ${reload}
     </div>`;
@@ -54,10 +46,6 @@ async function runItemAction(action, item) {
             ...options,
             damageOnly: true,
         });
-    if (action === 'abilities') {
-        const { openSpecialWeaponAbilities } = await import('./special-weapon-service.mjs');
-        return openSpecialWeaponAbilities(options);
-    }
     if (action === 'reload') return reloadWeaponItem(options);
     if (action === 'save') return openItemDamageProfileEditor(options);
     return null;

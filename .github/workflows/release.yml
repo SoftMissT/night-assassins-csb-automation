@@ -121,7 +121,6 @@ jobs:
           cd ../..
 
           test "$(unzip -Z1 module.zip | head -n 1)" = "module.json"
-          unzip -Z1 module.zip | grep -qx "catalogs/slayer/origins.json"
           unzip -Z1 module.zip | grep -qx "catalogs/slayer/progression.json"
           unzip -Z1 module.zip | grep -qx "catalogs/slayer/classes.json"
           unzip -Z1 module.zip | grep -qx "assets/icons/templates/na-oni-template_icon.webp"
@@ -131,7 +130,6 @@ jobs:
           unzip -Z1 module.zip | grep -qx "assets/fonts/Rajdhani-400-latin.woff2"
           unzip -Z1 module.zip | grep -qx "assets/media/module-cover.webp"
           ! unzip -Z1 module.zip | grep -qx "catalogs/breathing.json"
-          unzip -Z1 module.zip | grep -qx "catalogs/special-weapons.json"
           unzip -Z1 module.zip | grep -qx "catalogs/breathing-items.json"
           unzip -Z1 module.zip | grep -qx "packs/night-assassins-regras/CURRENT"
 

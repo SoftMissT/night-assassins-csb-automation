@@ -119,36 +119,22 @@ describe('oni regeneration-service - regeneracao ativa', () => {
     });
 });
 
-describe('oni regeneration-service - regeneracao automatica', () => {
-    it('N12 nao tem regeneracao automatica', () => {
+describe('oni regeneration-service - regeneracao automatica (desativada em Vanilla)', () => {
+    it('N12 e N13+ nao possuem regeneracao automatica no Sistema Oficial Vanilla', () => {
         assert.equal(canAutomaticRegenerate(12).ok, false);
         assert.equal(automaticRegenerationAmount(12, 5), 0);
-    });
-
-    it('N13 tem regeneracao automatica de VIT', () => {
-        assert.equal(canAutomaticRegenerate(13).ok, true);
-        assert.equal(automaticRegenerationAmount(13, 5), 5);
-    });
-
-    it('N20 tem regeneracao automatica de VIT', () => {
-        assert.equal(automaticRegenerationAmount(20, 7), 7);
-    });
-
-    it('regeneracao automatica bloqueada por glicinia', () => {
-        const result = canAutomaticRegenerate(15, { oni_status_glicinia: true });
-        assert.equal(result.ok, false);
-    });
-
-    it('buildAutomaticRegenerationPatch soma cura acumulada', () => {
+        assert.equal(canAutomaticRegenerate(13).ok, false);
+        assert.equal(automaticRegenerationAmount(13, 5), 0);
+        assert.equal(automaticRegenerationAmount(20, 7), 0);
         const patch = buildAutomaticRegenerationPatch(13, 5, 3);
-        assert.equal(patch['system.props.pdv_oni_curado'], 8);
+        assert.equal(patch['system.props.pdv_oni_curado'], 3);
     });
 });
 
 describe('oni regeneration-service - mordida e PDK ofensivo', () => {
-    it('bitePdkRecovery soma 1 ao pdk_oni_recuperado acumulado', () => {
-        const patch = bitePdkRecovery(5, 3);
-        assert.equal(patch['system.props.pdk_oni_recuperado'], 4);
+    it('bitePdkRecovery recupera 1/4 do dano causado arredondado para cima', () => {
+        const patch = bitePdkRecovery(9, 3);
+        assert.equal(patch['system.props.pdk_oni_recuperado'], 6);
     });
 
     it('spendPdkForAccuracy gasta 1 PDK e da +1 bonus', () => {

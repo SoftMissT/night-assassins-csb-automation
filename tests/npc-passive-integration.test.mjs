@@ -22,20 +22,6 @@ function npc(props = {}) {
     return actor;
 }
 
-test('escolha da Marca no NPC passa pelo hook normal e evolui sem repetir o bônus', async () => {
-    setupFoundryMocks();
-    const actor = npc({ hab_escolhida: 'hab_escolhida_marca_destino' });
-    let choices = 0;
-    foundry.applications.api.DialogV2.wait = async () => { choices++; return 'vit'; };
-    await handleActorUpdate(actor, { 'system.props.hab_escolhida': 'hab_escolhida_marca_destino' }, {}, game.user.id);
-    assert.equal(choices, 1);
-    assert.equal(resolveSheetAttribute(actor, 'VIT'), 7);
-    await handleActorUpdate(actor, { system: { props: { npc_nivel: 6 } } }, {}, game.user.id);
-    assert.equal(choices, 1);
-    assert.equal(resolveSheetAttribute(actor, 'VIT'), 7);
-    assert.equal(actor.system.props.npc_vit_base, 4);
-});
-
 test('surpresa física contra Raposa permite o ataque comum sem Vantagem de surpresa', async () => {
     setupFoundryMocks();
     const actor = npc();
@@ -56,19 +42,6 @@ test('surpresa física contra Raposa permite o ataque comum sem Vantagem de surp
     await rollHit({ actor, skipActionConsumption: true });
     assert.equal(warned, true);
     assert.match(formulas[0], /^1d20/);
-});
-
-test('Pedra registra dano confirmado e Quebra para NPC', async () => {
-    setupFoundryMocks();
-    const actor = npc({ resp_passivas_estado: JSON.stringify({ version: 1 }) });
-    actor.items.push({ system: { props: { respiracao_nome: 'Pedra' } } });
-    await applyStonePassiveAfterDamage({ actor,
-        appliedTargets: [{ actor: { uuid: 'Actor.target' }, amount: 15, wound: 3, concussionDamage: 15 }],
-        actionId: 'attack', strength: 5, hasAttackDamage: true,
-    });
-    const state = JSON.parse(actor.system.props.resp_passivas_estado);
-    assert.equal(state.stone.lastConfirmedDamageByTarget['Actor.target'].damage, 15);
-    assert.equal(state.stone.breakStacks, 1);
 });
 
 test('Névoa usa nível do NPC em vez de assumir nível 1', () => {

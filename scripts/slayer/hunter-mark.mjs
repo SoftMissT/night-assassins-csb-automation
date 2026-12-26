@@ -1,112 +1,206 @@
 /**
- * @fileoverview Regras puras da Marca do Caçador (v6) que o pipeline e o macro precisam ler.
- * Regra: docs/Sistema/04 - Marca do Caçador/Marca do Caçador.md.
- * Tudo aqui deriva dos campos já persistidos na ficha (`marca_*`, `hab_escolhida`,
- * `origem_dropdown`), então não há campo novo que o CSB possa descartar.
+ * @fileoverview Regras puras da Marca do Caçador v8.1.
+ *
+ * Referência canônica: `data/Marca do Cacador v8.1.md`.
+ * - Despertar a partir do nível 12 (1d20 + FDV): CD 18 normal, CD 16 Descendente Perdido,
+ *   CD 14 Marca do Destino (A Marca Fala), automático para Nascido Marcado.
+ * - Ativação (1×/combate, Ação Livre, 0 PDR, sem curar PDV/PDR):
+ *   - Corpo Marcado: +2 FOR/DEX/VIT/FDV, +1 SAB/INT/CAR, +1 no Atributo da Cicatriz.
+ *   - Corpo Perfeito (Nascido Marcado): +3 FOR/DEX/VIT/FDV, +2 SAB/INT/CAR, +1 no Atributo da Cicatriz.
+ * - Crítico Marcado contra Onis: 19–20 (ou 18–20 para Nascido Marcado).
+ * - Frequência Cardíaca Elevada: 1×/combate após Ação de Ataque → +1 Ataque Padrão.
+ * - Corte de Ruptura (4 PDR, 1×/combate contra Oni): +2d12 (ou +3d12 Corte Perfeito), após crítico.
+ * - Preço ao encerrar: +2 Exaustão + 2d6 Dano Necrótico Irredutível (Nascido Marcado: +1 Exaustão, 0 dano).
  */
-import { parseNumber } from '../parsing.mjs';
+import { isDestinyMark as isDestinyAbility, parseNumber } from '../parsing.mjs';
+
+const ATTRIBUTE_KEYS = Object.freeze(['vit', 'dex', 'for', 'car', 'fdv', 'int', 'sab']);
+const PHYSICAL_KEYS = Object.freeze(['vit', 'dex', 'for', 'fdv']);
+const MENTAL_KEYS = Object.freeze(['car', 'int', 'sab']);
+const SCAR_CANDIDATE_KEYS = Object.freeze(['for', 'dex', 'vit', 'fdv']);
 
 function toInt(value) {
     return Math.trunc(parseNumber(value)) || 0;
 }
 
-export function isDestinyMark(props = {}) {
-    return String(props.hab_escolhida ?? '').includes('hab_escolhida_marca_destino');
+export function isVanillaDescendant(props = {}) {
+    const vanillaOrigin = String(props.na_vanilla_origin ?? '').trim();
+    const legacyOrigin = String(props.origem_dropdown ?? '').trim();
+    return vanillaOrigin === 'origem_descendente' || legacyOrigin === 'origem_descendente';
 }
 
 export function isLostDescendant(props = {}) {
-    return String(props.origem_dropdown ?? '').includes('origem_descendente_perdido');
+    return isVanillaDescendant(props);
 }
 
-/** Nascido Marcado = Marca do Destino + Descendente Perdido. */
+export function isDestinyMark(props = {}) {
+    return isDestinyAbility(props.hab_escolhida);
+}
+
 export function isBornMarked(props = {}) {
-    return isDestinyMark(props) && isLostDescendant(props);
+    return isLostDescendant(props) && isDestinyMark(props);
 }
 
-/** Anos de vida gastos na ativação atual (Marca normal: anos; Nascido Marcado: só o Overdrive). */
-function burnedYears(props = {}) {
-    return Math.max(0, toInt(props.marca_anos_queimados) + toInt(props.marca_overdrive));
+export function markMinLevel(_props = {}) {
+    return 12;
 }
 
-/**
- * Crítico Marcado. Contra Oni: Marca normal −1 na margem (19), −3 com 3 ou mais anos
- * queimados (17); Nascido Marcado 18. Contra qualquer outra criatura vale a margem da arma.
- * @returns {number|null} margem da Marca, ou null quando ela não se aplica.
- */
-export function markCriticalMargin(props = {}, { targetIsOni = false } = {}) {
-    if (toInt(props.marca_ativa) !== 1 || targetIsOni !== true) return null;
-    if (isBornMarked(props)) return 18;
-    return burnedYears(props) >= 3 ? 17 : 19;
+/** CD do teste 1d20 + FDV para despertar a Marca v8.1. */
+export function markAwakenCd(props = {}) {
+    const bornMarked = isBornMarked(props);
+    if (bornMarked) {
+        return {
+            cd: 0,
+            autoAwaken: true,
+            label: 'Nascido Marcado (Despertar Automático)',
+        };
+    }
+    if (isDestinyMark(props)) {
+        return {
+            cd: 14,
+            autoAwaken: false,
+            label: 'A Marca Fala (Marca do Destino · CD 14)',
+        };
+    }
+    if (isLostDescendant(props)) {
+        return {
+            cd: 16,
+            autoAwaken: false,
+            label: 'Descendente Perdido (CD 16)',
+        };
+    }
+    return {
+        cd: 18,
+        autoAwaken: false,
+        label: 'Marca Normal (CD 18)',
+    };
 }
 
-/**
- * Frequência Cardíaca Elevada: 1×/turno, em Ação de Ataque, um Ataque Padrão adicional.
- * Não vale em Ação Completa nem quando uma técnica de Respiração substitui o ataque.
- */
-export function markExtraAttack(
-    props = {},
-    { actionType = '', classTechniquePending = false, usedThisTurn = false } = {}
-) {
-    return (
-        toInt(props.marca_ativa) === 1 &&
-        actionType === 'ataque' &&
-        classTechniquePending !== true &&
-        usedThisTurn !== true
+/** Resolve o Atributo da Cicatriz (Dom Marca do Destino fixa o seu atributo; caso contrário FOR/DEX/VIT/FDV). */
+export function resolveScarAttribute(props = {}) {
+    if (isDestinyMark(props)) {
+        const destinyAttr = String(props.hab_marca_destino_atributo ?? '').trim().toLowerCase();
+        if (ATTRIBUTE_KEYS.includes(destinyAttr)) return destinyAttr;
+    }
+    const saved = String(props.marca_cicatriz ?? '').trim().toLowerCase();
+    if (SCAR_CANDIDATE_KEYS.includes(saved)) return saved;
+    return '';
+}
+
+/** Alcance da Ressonância da Marca (metros) conforme herança. */
+export function markResonanceRangeMeters(props = {}) {
+    if (isBornMarked(props)) return 60;
+    if (isLostDescendant(props)) return 45;
+    if (isDestinyMark(props)) return 30;
+    return 18;
+}
+
+/** Margem de crítico da Marca v8.1 contra Onis (19–20 normal, 18–20 Nascido Marcado). */
+export function markCriticalMargin(props = {}, options = {}) {
+    if (parseNumber(props.marca_ativa) !== 1) return null;
+    if (!options.targetIsOni) return null;
+    return isBornMarked(props) ? 18 : 19;
+}
+
+/** Frequência Cardíaca Elevada: 1×/combate após Ação de Ataque (não Ação Completa nem técnica). */
+export function markExtraAttack(props = {}, options = {}) {
+    if (parseNumber(props.marca_ativa) !== 1) return false;
+    if (options.actionType !== 'ataque') return false;
+    if (options.classTechniquePending) return false;
+    if (options.usedThisCombat || options.usedThisTurn) return false;
+    return true;
+}
+
+/** Overdrive foi removido na Marca v8.1. */
+export function markOverdriveLimit(_props = {}) {
+    return 0;
+}
+
+/** Dados do Corte de Ruptura (2d12) / Corte Perfeito (3d12) por 4 PDR contra Oni. */
+export function markRuptureSpec(props = {}) {
+    const bornMarked = isBornMarked(props);
+    return {
+        cost: 4,
+        dice: bornMarked ? 3 : 2,
+        faces: 12,
+        label: bornMarked ? 'Corte Perfeito' : 'Corte de Ruptura',
+    };
+}
+
+/** Benefícios v8.1 ao ativar a Marca (0 PDR, sem cura imediata de PDV/PDR). */
+export function markActivationBenefits(props = {}) {
+    const bornMarked = isBornMarked(props);
+    const scarAttr = resolveScarAttribute(props);
+    return {
+        bornMarked,
+        destinyMark: isDestinyMark(props),
+        descendant: isLostDescendant(props),
+        scarAttr,
+        physicalBonus: bornMarked ? 3 : 2,
+        mentalBonus: bornMarked ? 2 : 1,
+        scarBonus: scarAttr ? 1 : 0,
+        attributeBonus: bornMarked ? 3 : 2,
+        pdvRecover: 0,
+        pdrRecover: 0,
+        tempPdv: 0,
+        tempPdr: 0,
+        critMargin: bornMarked ? 18 : 19,
+        ruptureDice: bornMarked ? 3 : 2,
+    };
+}
+
+/** Campos de atributos temporários (Corpo Marcado ou Corpo Perfeito + Cicatriz). */
+export function markAttributeBonusPatch(active = true, props = {}) {
+    if (!active) {
+        return Object.fromEntries(
+            ATTRIBUTE_KEYS.map((key) => [`system.props.${key}_marca_temp`, 0])
+        );
+    }
+    const benefits = markActivationBenefits(props);
+    return Object.fromEntries(
+        ATTRIBUTE_KEYS.map((key) => {
+            const base = PHYSICAL_KEYS.includes(key)
+                ? benefits.physicalBonus
+                : MENTAL_KEYS.includes(key)
+                  ? benefits.mentalBonus
+                  : 0;
+            const scar = benefits.scarAttr === key ? benefits.scarBonus : 0;
+            return [`system.props.${key}_marca_temp`, base + scar];
+        })
     );
 }
 
-/** Overdrive só existe para o Nascido Marcado e queima 1 ano por ponto, limitado à vida restante. */
-export function markOverdriveLimit(props = {}) {
-    if (!isBornMarked(props)) return 0;
-    return Math.max(0, Math.floor(parseNumber(props.vid_rest_num)));
-}
-
-/**
- * Campos de `system.props` gravados na ativação.
- * Marca normal: `power` anos, d12 cada. Nascido Marcado: `power` de Intensidade + Overdrive, d20 cada.
- */
-export function markActivationFields(props = {}, { power = 0, overdrive = 0 } = {}) {
-    const born = isBornMarked(props);
-    const extra = born
-        ? Math.min(Math.max(0, toInt(overdrive)), markOverdriveLimit(props))
-        : 0;
-    const base = Math.max(0, toInt(power));
+/** Campos de `system.props` gravados na ativação v8.1. */
+export function markActivationFields(props = {}) {
+    const scarAttr = resolveScarAttribute(props);
     return {
-        marca_anos_queimados: born ? 0 : base,
-        marca_intensidade: born ? base : 0,
-        marca_overdrive: extra,
-        marca_dano_dados: base + extra,
-        marca_dano_faces: born ? 20 : 12,
+        marca_anos_queimados: 0,
+        marca_intensidade: 0,
+        marca_overdrive: 0,
+        marca_dano_dados: 0,
+        marca_dano_faces: 0,
+        marca_temp_pdv: 0,
+        marca_temp_pdr: 0,
+        ...(scarAttr ? { marca_cicatriz: scarAttr } : {}),
     };
 }
 
 /**
- * Custos do encerramento.
- * - `lifeCost`: anos descontados de `vid_rest_num` (anos queimados; a Marca normal de quem tem
- *   Marca do Destino nv12 paga mais 1 ano por ativação, sem somar 1d6 necrótico).
- * - `necroticDice`: d6 necrótico irredutível, 1 por ano queimado.
- * - `exhaustion`: Marca normal 2/4/6/8 por ativação no dia; Nascido Marcado 1 quando a
- *   Intensidade total passa de ⌈nível de Respiração ÷ 2⌉, senão 0.
- * @param {object} props
- * @param {number} level Nível do personagem.
+ * Encerramento da Marca v8.1:
+ * - Normal / Descendente Perdido / Marca do Destino: +2 Exaustão + 2d6 Dano Necrótico Irredutível.
+ * - Nascido Marcado: +1 Exaustão e 0 Dano Necrótico.
  */
-export function markFinishOutcome(props = {}, level = 0) {
-    const born = isBornMarked(props);
-    const burned = burnedYears(props);
-    const activations = toInt(props.marca_ativacoes_dia) + 1;
-    const destinyExtra = !born && isDestinyMark(props) && toInt(level) >= 12 ? 1 : 0;
-    const breath = Math.max(1, toInt(props.nvl_respiracao_num));
-    const intensity = toInt(props.marca_intensidade) + toInt(props.marca_overdrive);
-    const exhaustion = born
-        ? intensity > Math.ceil(breath / 2)
-            ? 1
-            : 0
-        : Math.min(8, activations * 2);
+export function markFinishOutcome(props = {}) {
+    const bornMarked = isBornMarked(props);
     return {
-        activations,
-        lifeCost: burned + destinyExtra,
-        necroticDice: burned,
-        exhaustion,
-        destinyExtra,
+        activations: toInt(props.marca_ativacoes_dia) + 1,
+        bornMarked,
+        lifeCost: 0,
+        necroticDice: bornMarked ? 0 : 2,
+        necroticFaces: 6,
+        exhaustion: bornMarked ? 1 : 2,
+        destinyExtra: 0,
+        tempPdv: 0,
+        tempPdr: 0,
     };
 }

@@ -8,7 +8,7 @@
             "url": "modules/night-assassins-csb-automation/assets/media/module-cover.webp"
         }
     ],
-    "version": "0.17.0",
+    "version": "0.18.0",
     "socket": true,
     "authors": [
         {
@@ -18,10 +18,11 @@
     ],
     "compatibility": {
         "minimum": "14",
-        "verified": "14.367"
+        "verified": "14.999",
+        "maximum": "14.999"
     },
     "esmodules": ["scripts/main.mjs"],
-    "styles": ["styles/na-csb-automation.css", "styles/na-regras-da-mesa.css", "styles/na-form-creator.css"],
+    "styles": ["styles/na-csb-automation.css", "styles/na-form-creator.css"],
     "languages": [
         {
             "lang": "pt-BR",
@@ -91,7 +92,7 @@
     },
     "url": "https://github.com/SoftMissT/night-assassins-csb-automation",
     "manifest": "https://raw.githubusercontent.com/SoftMissT/night-assassins-csb-automation/main/module.json",
-    "download": "https://github.com/SoftMissT/night-assassins-csb-automation/releases/download/v0.17.0/module.zip",
+    "download": "https://github.com/SoftMissT/night-assassins-csb-automation/releases/download/v0.18.0/module.zip",
     "readme": "https://github.com/SoftMissT/night-assassins-csb-automation/blob/main/README.md",
     "bugs": "https://github.com/SoftMissT/night-assassins-csb-automation/issues",
     "changelog": "https://github.com/SoftMissT/night-assassins-csb-automation/blob/main/CHANGELOG.md"

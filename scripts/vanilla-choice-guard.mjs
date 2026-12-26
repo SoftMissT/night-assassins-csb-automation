@@ -1,5 +1,4 @@
 import vanilla from '../catalogs/rules-vanilla.json' with { type: 'json' };
-
 /**
  * As escolhas Vanilla agora são selects na ficha (sem o modal que validava).
  * Aqui fica a regra que o modal aplicava: Metal Preto só com a origem exigida
@@ -7,7 +6,6 @@ import vanilla from '../catalogs/rules-vanilla.json' with { type: 'json' };
  */
 const METAL_KEY = 'na_vanilla_metal';
 const ORIGIN_KEY = 'na_vanilla_origin';
-
 /**
  * @returns {string|null} motivo do bloqueio, ou null quando a combinação vale
  */
@@ -17,22 +15,30 @@ export function vanillaChoiceViolation(metal, origin) {
     const originLabel = vanilla.slayerOrigin?.[required]?.label ?? required;
     return `${vanilla.metal[metal].label} exige a origem ${originLabel}.`;
 }
-
 // A ficha do CSB envia o formulário inteiro; a mesma chave pode vir aninhada
 // (system.props.x) ou pontilhada ('system.props.x'). Os dois formatos contam.
 function pendingValue(changes, key) {
     const dotted = `system.props.${key}`;
-    if (Object.hasOwn(changes, dotted)) return { has: true, value: changes[dotted] };
+    if (Object.hasOwn(changes, dotted))
+        return {
+            has: true,
+            value: changes[dotted],
+        };
     const nested = changes.system?.props;
-    if (nested && Object.hasOwn(nested, key)) return { has: true, value: nested[key] };
-    return { has: false };
+    if (nested && Object.hasOwn(nested, key))
+        return {
+            has: true,
+            value: nested[key],
+        };
+    return {
+        has: false,
+    };
 }
 
 function dropPending(changes, key) {
     delete changes[`system.props.${key}`];
     if (changes.system?.props) delete changes.system.props[key];
 }
-
 /** Hook `preUpdateActor`: desfaz a escolha que tornaria a combinação inválida. */
 export function guardVanillaChoices(actor, changes) {
     const props = actor?.system?.props;

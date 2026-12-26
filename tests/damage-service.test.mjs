@@ -266,7 +266,7 @@ describe('damage-service', () => {
         assert.match(chatData.flavor, /Total: 5<\/strong>/);
     });
 
-    it('mantém dano fixo e dano tipado de Metal em parcelas separadas', async () => {
+    it('ignora dano fixo e dano tipado de Metal legado em Vanilla estrito', async () => {
         _dialogReturn = {
             nome: 'Golpe derivado',
             pdrGasto: 0,
@@ -301,7 +301,7 @@ describe('damage-service', () => {
         } finally {
             Roll.create = previousCreate;
         }
-        assert.deepEqual(formulas, ['1d6', '2', '3']);
+        assert.deepEqual(formulas, ['1d6']);
     });
 
     it('ataque básico válido do Usuário de Veneno aplica a dose no alvo', async () => {
@@ -326,7 +326,7 @@ describe('damage-service', () => {
             uuid: 'Actor.poisoner',
             props: {
                 nome_slayer: 'Veneficista',
-                classe_escolhida: 'classe_usuario_de_veneno',
+                na_vanilla_class: 'classe_usuario_de_veneno',
                 nvl_pj: 'nvl_6',
                 car_display: 4,
             },
@@ -359,7 +359,7 @@ describe('damage-service', () => {
         const poison = JSON.parse(poisonPatch['system.props.slayer_veneno_usuario_estado']);
         assert.equal(poison.instances.length, 1);
         assert.equal(poison.instances[0].damage, 6);
-        assert.equal(poison.instances[0].remainingTurns, 3);
+        assert.equal(poison.instances[0].remainingTurns, 1);
     });
 
     it('Usuário de Veneno Vanilla aplica a dose no dano manual (sem passiveExecutionId)', async () => {

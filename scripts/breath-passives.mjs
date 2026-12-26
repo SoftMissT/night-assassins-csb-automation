@@ -27,7 +27,7 @@ export function actorWeapons(actor) {
         .filter((item) => {
             const props = item?.system?.props ?? {};
             return (
-                ['NAWeaponTpl00001', 'NASpecialWeaponTpl00001'].includes(item?.system?.template) ||
+                item?.system?.template === 'NAWeaponTpl00001' ||
                 props.arma_critico !== undefined ||
                 Boolean(
                     props.arma_nome &&

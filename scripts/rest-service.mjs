@@ -263,7 +263,7 @@ export function buildRestPatch(props = {}, resolution = {}) {
     // acumulados na batalha só se consolidam permanentemente no Descanso
     // Longo ("Recuperação Profunda"), conforme o .md ("após um descanso
     // longo, aplicados após a última batalha").
-    if (tier === 'deep' && ['slayer', 'npc'].includes(contract.kind) && props[WIND_STATE_KEY]) {
+    if (tier !== 'field' && ['slayer', 'npc'].includes(contract.kind) && props[WIND_STATE_KEY]) {
         const windState = windStateWithManualScars(props);
         Object.assign(patch, windStatePatch(consolidateWindScars(windState)));
     }

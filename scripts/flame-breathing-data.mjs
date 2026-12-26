@@ -102,8 +102,8 @@ export const FLAME_FORMS = Object.freeze([
         name: 'Shichi no Kata Kien Banshō',
         ptName: 'Universo Flamejante',
         action: 'unica',
-        weaponHeat: 6,
-        enemyHeat: 2,
+        weaponHeat: 5,
+        enemyHeat: 6,
         damageTypes: ['cortante'],
         levels: [
             LEVEL(3, { damage: '2d10', advance: 3 }),

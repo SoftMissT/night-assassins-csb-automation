@@ -3,7 +3,7 @@
  */
 
 import { ATTRIBUTES, MODULE_ID } from './constants.mjs';
-import { changedProp, parseNumber, slayerMaxPdv } from './parsing.mjs';
+import { changedProp, parseLevel, parseNumber, slayerMaxPdv } from './parsing.mjs';
 import { consumeSlayerActions } from './action-service.mjs';
 import { attemptLastChance, hasRecoveryBreathing } from './recovery-breathing-service.mjs';
 import { formatStatusSummary, parseStatusState } from './status-service.mjs';
@@ -29,6 +29,7 @@ export function defaultLifeDeathState() {
         dead: false,
         deathMarks: 0,
         fallsThisCombat: 0,
+        isoladoSurvivalUsed: false,
         finalDeterminationUsed: false,
         bondHelpUsed: false,
         combatId: '',
@@ -66,6 +67,7 @@ export function parseLifeDeathState(raw) {
                 0,
                 Math.min(4, Math.trunc(Number(value?.fallsThisCombat) || 0))
             ),
+            isoladoSurvivalUsed: Boolean(value?.isoladoSurvivalUsed),
             finalDeterminationUsed: Boolean(value?.finalDeterminationUsed),
             bondHelpUsed: Boolean(value?.bondHelpUsed),
             lastPdv: value?.lastPdv === null ? null : Math.max(0, Number(value?.lastPdv) || 0),
@@ -90,9 +92,8 @@ export function slayerCurrentPdv(props = {}) {
 
 export function formatLifeDeathSummary(state) {
     if (state.dead) return 'Morto';
-    if (state.dying && state.stabilized)
-        return `À Beira da Morte · Estabilizado · ${state.deathMarks}/3 Marcas`;
-    if (state.dying) return `À Beira da Morte · ${state.deathMarks}/3 Marcas`;
+    if (state.dying && state.stabilized) return 'Desmaiado (aguardando cura)';
+    if (state.dying) return 'Aguardando Teste de Morte (1d20 + VIT · CD 11)';
     return 'Estável';
 }
 
@@ -380,64 +381,93 @@ async function finalDetermination(actor, state, reason) {
     return markDead(actor, state, 'Determinação Final falhou.');
 }
 
-export async function processDeathTest(actor, { force = false } = {}) {
+function slayerVanillaOrigin(props = {}) {
+    return String(props.na_vanilla_origin ?? props.origem_dropdown ?? '').trim();
+}
+
+/**
+ * Tsuguko N6 (Imortal): ao cair a 0 PDV, soma +1 no teste de VIT para cada aliado do grupo.
+ */
+export function tsugukoAllyBonus(actorOrProps, explicitAllies = null) {
+    const props = actorOrProps?.system?.props ?? actorOrProps ?? {};
+    if (slayerVanillaOrigin(props) !== 'origem_tsuguko') return 0;
+    const level = parseLevel(props.nvl_num ?? props.nvl_pj);
+    if (level < 6) return 0;
+    if (explicitAllies !== null && explicitAllies !== undefined) {
+        return Math.max(0, Math.trunc(Number(explicitAllies) || 0));
+    }
+    const actorId = actorOrProps?.id;
+    const combat = globalThis.game?.combat;
+    if (!combat?.combatants) return 0;
+    let allies = 0;
+    for (const c of combat.combatants) {
+        if (!c?.actor || c.actorId === actorId || c.defeated) continue;
+        const disp = c.token?.disposition ?? c.actor?.prototypeToken?.disposition ?? 0;
+        if (disp >= 1) allies += 1;
+    }
+    return allies;
+}
+
+/**
+ * Isolado N1 (Sobrevivência): ao chegar a 0 PDV, 1x por combate como Reação,
+ * rola 1d20 + VIT; 10+ fica com 1 PDV em vez de morrer.
+ */
+export async function processIsoladoSurvival(actor, { force = false } = {}) {
     if (!actor?.update || (!force && !isPrimaryGm())) return { processed: false };
-    const state = parseLifeDeathState(actor.system.props.vida_morte_slayer_dados);
-    if (!state.dying || state.stabilized || state.dead) return { processed: false };
-    const roll = await Roll.create('1d20').evaluate();
+    const props = actor.system.props ?? {};
+    if (slayerVanillaOrigin(props) !== 'origem_isolado') return { processed: false };
+    const state = parseLifeDeathState(props.vida_morte_slayer_dados);
+    if (!state.dying || state.dead || state.isoladoSurvivalUsed) return { processed: false };
+    const vit = parseNumber(props.vit_display);
+    const roll = await Roll.create(`1d20 + ${vit}`).evaluate();
+    const passed = Number(roll.total) >= 10;
+    state.isoladoSurvivalUsed = true;
     await roll.toMessage({
         speaker: ChatMessage.getSpeaker({ actor }),
-        flavor: `<strong>Teste de Morte ${actor.name}</strong>`,
+        flavor: `<strong>Sobrevivência (Isolado) — ${escapeHtml(actor.name)}</strong> · Reação VIT (${vit >= 0 ? `+${vit}` : vit}) · CD 10 · ${passed ? 'Sucesso (1 PDV)' : 'Falha'}`,
     });
-    const natural = roll.dice?.[0]?.results?.[0]?.result ?? roll.total;
-    if (natural === 1) {
-        const recovery = await Roll.create('1d4').evaluate();
-        await recovery.toMessage({
-            speaker: ChatMessage.getSpeaker({ actor }),
-            flavor: 'Corpo resiste recuperação',
+    if (passed) {
+        await revive(actor, state, 1, {
+            exhaustion: 0,
+            status: null,
+            blockReaction: true,
+            reason: `Sobrevivência (Isolado): ${roll.total} ≥ 10 — permanece com 1 PDV.`,
         });
-        await revive(
-            actor,
-            state,
-            Math.max(1, recovery.total + parseNumber(actor.system.props.vit_display)),
-            { exhaustion: 1, status: null, reason: '1 natural no Teste de Morte.' }
-        );
-    } else if (natural === 20) {
-        await finalDetermination(actor, state, '20 natural no Teste de Morte.');
-    } else if (natural >= 11) {
-        state.deathMarks = Math.min(3, state.deathMarks + 1);
-        if (state.deathMarks >= 3) await finalDetermination(actor, state, 'Três Marcas de Morte.');
-        else await actor.update(lifePatch(state), { naCsbAutomation: true, naLifeDeath: true });
     } else {
         await actor.update(lifePatch(state), { naCsbAutomation: true, naLifeDeath: true });
     }
-    return { processed: true, natural };
+    return { processed: true, total: roll.total, passed };
 }
 
-async function confirmDirectDeath(actor, state, reason) {
-    const decision = await foundry.applications.api.DialogV2.wait({
-        window: { title: `Morte sem Teste ${actor.name}` },
-        modal: true,
-        rejectClose: false,
-        content: `<div class="na-csb-automation" style="display:grid;gap:9px"><p><strong>${escapeHtml(reason)}</strong></p><p>Regra 11 Mortes sem Teste. O Mestre decide se existe corpo, alma e cena para a Determinação Final.</p></div>`,
-        buttons: [
-            { action: 'die', label: 'Declarar morte', callback: () => ({ action: 'die', reason }) },
-            {
-                action: 'determination',
-                label: 'Permitir Determinação Final',
-                callback: () => ({ action: 'determination', reason }),
-            },
-            {
-                action: 'fall',
-                label: 'Cancelar (queda comum)',
-                callback: () => ({ action: 'fall' }),
-            },
-        ],
+export async function processDeathTest(actor, { force = false, allyCount = null } = {}) {
+    if (!actor?.update || (!force && !isPrimaryGm())) return { processed: false };
+    const state = parseLifeDeathState(actor.system.props.vida_morte_slayer_dados);
+    if (!state.dying || state.stabilized || state.dead) return { processed: false };
+    const vit = parseNumber(actor.system.props.vit_display);
+    const imortalBonus = tsugukoAllyBonus(actor, allyCount);
+    const formula = imortalBonus > 0 ? `1d20 + ${vit} + ${imortalBonus}` : `1d20 + ${vit}`;
+    const roll = await Roll.create(formula).evaluate();
+    const passed = Number(roll.total) >= 11;
+    const imortalText = imortalBonus > 0 ? ` · Imortal (Tsuguko +${imortalBonus})` : '';
+    await roll.toMessage({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        flavor: `<strong>Teste de Morte ${escapeHtml(actor.name)}</strong> · VIT (${vit >= 0 ? `+${vit}` : vit})${imortalText} · CD 11 · ${passed ? 'Sucesso (Desmaiado)' : 'Falha (Morto)'}`,
     });
-    return decision ?? { action: 'fall' };
+    const natural = roll.dice?.[0]?.results?.[0]?.result ?? roll.total;
+    if (passed) {
+        state.stabilized = true;
+        await actor.update(lifePatch(state), { naCsbAutomation: true, naLifeDeath: true });
+        await ChatMessage.create({
+            speaker: ChatMessage.getSpeaker({ actor }),
+            content: `<div class="na-csb-automation"><p><strong>${escapeHtml(actor.name)}</strong> passou no Teste de Morte (${roll.total} ≥ 11) e permanece vivo, porém desmaiado e sem ações até receber cura.</p></div>`,
+        });
+    } else {
+        await markDead(actor, state, `Falha no Teste de Morte (${roll.total} < 11).`);
+    }
+    return { processed: true, natural, total: roll.total, passed, imortalBonus };
 }
 
-export async function reconcileActor(actor, options = {}) {
+export async function reconcileActor(actor) {
     if (!isPrimaryGm() || !isSlayer(actor) || resolving.has(actor.id)) return;
     const props = actor.system.props;
     const state = parseLifeDeathState(props.vida_morte_slayer_dados);
@@ -447,70 +477,41 @@ export async function reconcileActor(actor, options = {}) {
     const wound = parseNumber(props.pdv_slayer_dano_ferida);
     resolving.add(actor.id);
     try {
-        if (!state.dead && parseNumber(props.status_slayer_exaustao) >= 8) {
-            await markDead(actor, state, 'Exaustão Nível 8 morte sem Teste.');
-        } else if (pdv <= 0 && !state.dying && !state.dead) {
-            if (maximum > 0 && await attemptDreamExchange(actor)) return;
+        if (pdv <= 0 && !state.dying && !state.dead) {
+            if (maximum > 0 && (await attemptDreamExchange(actor))) return;
             if (maximum > 0 && hasRecoveryBreathing(actor)) {
                 const recovery = await attemptLastChance(actor, { combatId: game.combat?.id });
                 if (recovery?.success && slayerCurrentPdv(actor.system.props) > 0) return;
             }
-            const decision =
-                maximum <= 0
-                    ? await confirmDirectDeath(
-                          actor,
-                          state,
-                          'Dano de Ferida reduziu o PDV máximo a 0.'
-                      )
-                    : { action: 'fall' };
-            if (decision.action === 'die') {
-                await markDead(actor, state, decision.reason);
-            } else if (decision.action === 'determination') {
-                await finalDetermination(actor, state, decision.reason);
+            if (maximum <= 0) {
+                await markDead(actor, state, 'PDV máximo reduzido a 0.');
+                return;
+            }
+            state.fallsThisCombat = Math.min(4, state.fallsThisCombat + 1);
+            state.dying = true;
+            state.stabilized = false;
+            if (state.fallsThisCombat >= 2) {
+                await markDead(
+                    actor,
+                    state,
+                    'Segunda queda a 0 PDV no mesmo combate (Teste de Morte é 1 vez por combate).'
+                );
             } else {
-                state.fallsThisCombat = Math.min(4, state.fallsThisCombat + 1);
-                state.dying = true;
-                state.stabilized = false;
-                state.deathMarks = Math.min(3, Math.max(0, state.fallsThisCombat - 1));
-                if (state.fallsThisCombat >= 4)
-                    await markDead(actor, state, 'Quarta queda no mesmo combate.');
-                else
-                    await actor.update(
-                        { ...lifePatch(state), ...statusPatch(actor.system.props, { add: ['derrubado'] }) },
-                        { naCsbAutomation: true, naLifeDeath: true }
-                    );
+                await actor.update(
+                    {
+                        ...lifePatch(state),
+                        ...statusPatch(actor.system.props, { add: ['derrubado'] }),
+                    },
+                    { naCsbAutomation: true, naLifeDeath: true }
+                );
             }
         } else if (pdv > 0 && state.dying) {
             await revive(actor, state, pdv, {
-                exhaustion: 1,
-                status: 'desequilibrado',
-                blockReaction: true,
-                reason: 'Cura recebida enquanto estava À Beira da Morte.',
+                exhaustion: 0,
+                status: null,
+                blockReaction: false,
+                reason: 'Cura recebida enquanto estava desmaiado.',
             });
-        } else if (state.dying && (damage > state.lastDamage || wound > state.lastWound)) {
-            state.stabilized = false;
-            if (options?.naCritical === true || wound > state.lastWound) {
-                await finalDetermination(
-                    actor,
-                    state,
-                    wound > state.lastWound
-                        ? 'Dano de Ferida recebido enquanto estava À Beira da Morte.'
-                        : 'Dano crítico recebido enquanto estava À Beira da Morte.'
-                );
-            } else {
-                state.deathMarks = Math.min(3, state.deathMarks + 1);
-                if (state.deathMarks >= 3)
-                    await finalDetermination(
-                        actor,
-                        state,
-                        'Dano recebido enquanto estava À Beira da Morte.'
-                    );
-                else
-                    await actor.update(lifePatch(state), {
-                        naCsbAutomation: true,
-                        naLifeDeath: true,
-                    });
-            }
         }
         const previousLastPdv = state.lastPdv;
         const previousLastDamage = state.lastDamage;
@@ -529,15 +530,11 @@ export async function reconcileActor(actor, options = {}) {
             state.dying ||
             state.dead ||
             state.stabilized ||
-            state.deathMarks > 0 ||
             state.fallsThisCombat > 0 ||
             damage > 0 ||
             wound > 0;
 
         if (!state.dead && changedSnapshot && hasCombatState) {
-            // Snapshot de contabilidade (lastPdv/lastDamage/lastWound): o que a ficha
-            // mostra já foi gravado acima. Sem `render: false`, cada dano editado
-            // re-renderizava a ficha inteira uma segunda vez (QA 2026-11-22: ~300 ms).
             await actor.update(lifePatch(state), {
                 naCsbAutomation: true,
                 naLifeDeath: true,
@@ -569,81 +566,74 @@ export async function openLifeDeathManager({ actorUuid } = {}) {
     const actor = await resolveActor(actorUuid);
     if (!actor) return ui.notifications.warn('Não há personagem ativo.');
     const state = parseLifeDeathState(actor.system.props.vida_morte_slayer_dados);
-    const canRoll = game.user.isGM && state.dying && !state.stabilized && !state.dead;
-    const dyingTargets = [...(game.combat?.combatants ?? [])]
-        .map((entry) => entry.actor)
-        .filter((target) => {
-            const targetState = parseLifeDeathState(target?.system?.props?.vida_morte_slayer_dados);
-            return target && target.id !== actor.id && targetState.dying && !targetState.dead;
-        });
-    const targetOptions = dyingTargets
-        .map((target) => `<option value="${target.uuid}">${target.name}</option>`)
-        .join('');
+    const vit = parseNumber(actor.system.props.vit_display);
+    const origin = slayerVanillaOrigin(actor.system.props);
+    const imortalBonus = tsugukoAllyBonus(actor);
+    const canIsoladoSurvival =
+        (game.user.isGM || actor.isOwner) &&
+        origin === 'origem_isolado' &&
+        state.dying &&
+        !state.dead &&
+        !state.isoladoSurvivalUsed;
+    const canRoll =
+        (game.user.isGM || actor.isOwner) && state.dying && !state.stabilized && !state.dead;
+    const canReset = game.user.isGM && (state.dead || state.dying || state.fallsThisCombat > 0);
     const result = await foundry.applications.api.DialogV2.wait({
-        window: { title: `Vida e Morte ${actor.name}` },
+        window: { title: `Vida e Morte — ${actor.name}` },
         modal: true,
         rejectClose: false,
-        content: `<div class="na-csb-automation" style="display:grid;gap:8px"><h3>${formatLifeDeathSummary(state)}</h3><div>PDV atual: <strong>${slayerCurrentPdv(actor.system.props)}</strong></div><div>Quedas no combate: <strong>${state.fallsThisCombat}</strong></div>${state.finalDeterminationUsed ? '<p>Determinação Final já utilizada neste combate.</p>' : ''}${state.bondHelpUsed ? '<p>Ajuda de Vínculo já utilizada neste combate.</p>' : ''}<p>O Teste de Morte acontece automaticamente no início do turno.</p>${dyingTargets.length ? `<fieldset><legend>Estabilizar aliado Ação Única</legend><select name="target">${targetOptions}</select><select name="attr"><option value="INT">INT</option><option value="SAB">SAB</option></select></fieldset>` : ''}</div>`,
+        content: `<div class="na-csb-automation" style="display:grid;gap:8px"><h3>${escapeHtml(formatLifeDeathSummary(state))}</h3><div>PDV atual: <strong>${slayerCurrentPdv(actor.system.props)}</strong> · VIT: <strong>${vit}</strong>${imortalBonus > 0 ? ` · Imortal (Tsuguko): <strong>+${imortalBonus}</strong>` : ''}</div><div>Quedas no combate: <strong>${state.fallsThisCombat}</strong> (1 Teste de Morte por combate)</div><p style="margin:0;opacity:.85;">Regra oficial: ao chegar a 0 PDV, role <strong>1d20 + VIT${imortalBonus > 0 ? ` + ${imortalBonus}` : ''}</strong> contra <strong>CD 11</strong>. Sucesso: permanece vivo, porém desmaiado e sem ações até receber qualquer cura. Falha: morte.</p></div>`,
         buttons: [
-            ...(canRoll
-                ? [{ action: 'roll', label: 'Rolar Teste agora', callback: () => 'roll' }]
-                : []),
-            ...(dyingTargets.length
+            ...(canIsoladoSurvival
                 ? [
                       {
-                          action: 'stabilize',
-                          label: 'Estabilizar aliado',
-                          callback: (_event, _button, dialog) => ({
-                              action: 'stabilize',
-                              targetUuid: String(
-                                  dialog.element.querySelector('[name="target"]')?.value ?? ''
-                              ),
-                              attr: String(
-                                  dialog.element.querySelector('[name="attr"]')?.value ?? 'INT'
-                              ),
-                          }),
+                          action: 'isolado',
+                          label: 'Sobrevivência (Isolado · CD 10)',
+                          callback: () => 'isolado',
                       },
                   ]
                 : []),
-            ...(game.user.isGM
-                ? [{ action: 'kill', label: 'Declarar morte (sem Teste)', callback: () => 'kill' }]
+            ...(canRoll
+                ? [
+                      {
+                          action: 'roll',
+                          label: `Rolar Teste de Morte (1d20 + VIT${imortalBonus > 0 ? ` + ${imortalBonus}` : ''})`,
+                          callback: () => 'roll',
+                      },
+                  ]
                 : []),
-            { action: 'close', label: 'Fechar', callback: () => null },
+            ...(canReset
+                ? [{ action: 'reset', label: 'Reviver / Resetar estado', callback: () => 'reset' }]
+                : []),
+            ...(game.user.isGM
+                ? [{ action: 'kill', label: 'Declarar morte', callback: () => 'kill' }]
+                : []),
+            { action: 'close', label: 'Fechar', default: true, callback: () => null },
         ],
     });
+    if (result === 'isolado') await processIsoladoSurvival(actor, { force: true });
     if (result === 'roll') await processDeathTest(actor, { force: true });
-    if (result === 'kill') await openDirectDeath(actor, state);
-    if (result?.action === 'stabilize') {
-        if (game.user.isGM) {
-            const target = await resolveActorUuid(result.targetUuid);
-            await stabilizeSlayer(actor, target, result.attr, { force: true });
-        } else {
-            game.socket.emit(`module.${MODULE_ID}`, {
-                type: SOCKET_TYPE,
-                requesterId: game.user.id,
-                helperUuid: actor.uuid,
-                targetUuid: result.targetUuid,
-                attr: result.attr,
-            });
-            ui.notifications.info('Pedido de estabilização enviado ao GM.');
-        }
+    if (result === 'reset') {
+        const fresh = defaultLifeDeathState();
+        await actor.update(lifePatch(fresh), { naCsbAutomation: true, naLifeDeath: true });
+        ui.notifications?.info?.(`Estado de Vida e Morte resetado para ${actor.name}.`);
     }
+    if (result === 'kill') await openDirectDeath(actor, state);
 }
 
 async function openDirectDeath(actor, state) {
     if (!game.user.isGM) return;
     const result = await foundry.applications.api.DialogV2.wait({
-        window: { title: `Morte direta ${actor.name}` },
+        window: { title: `Declarar morte — ${actor.name}` },
         modal: true,
         rejectClose: false,
-        content: `<div class="na-csb-automation" style="display:grid;gap:9px"><p>Regra 11 Mortes sem Teste: decapitação completa, corpo destruído, coração arrancado, Dano de Ferida que zere o PDV máximo, Exaustão Nível 8, Maldição Final da Marca do Caçador ou regra específica.</p><label>Causa / cena<textarea name="reason" rows="3" placeholder="Decapitação, execução, corpo destruído..."></textarea></label><label><input type="checkbox" name="allowDf"> Permitir Determinação Final (Mestre considera que existe corpo, alma e cena)</label></div>`,
+        content: `<div class="na-csb-automation" style="display:grid;gap:9px"><label>Causa / cena<textarea name="reason" rows="3" placeholder="Causa da morte..."></textarea></label></div>`,
         buttons: [
             {
                 action: 'die',
                 label: 'Declarar morte',
                 default: true,
                 callback: (_event, _button, dialog) => ({
-                    allowDf: Boolean(dialog.element.querySelector('[name="allowDf"]')?.checked),
                     reason: String(
                         dialog.element.querySelector('[name="reason"]')?.value ?? ''
                     ).trim(),
@@ -653,9 +643,7 @@ async function openDirectDeath(actor, state) {
         ],
     });
     if (!result) return;
-    const reason = result.reason || 'Morte direta declarada pelo Mestre.';
-    if (result.allowDf) await finalDetermination(actor, state, reason);
-    else await markDead(actor, state, reason);
+    await markDead(actor, state, result.reason || 'Morte declarada pelo Mestre.');
 }
 
 export async function stabilizeSlayer(helper, target, attr = 'INT', { force = false } = {}) {
@@ -728,6 +716,7 @@ export function registerLifeDeathEngine() {
             if (!isSlayer(actor)) continue;
             const state = parseLifeDeathState(actor.system.props.vida_morte_slayer_dados);
             state.fallsThisCombat = 0;
+            state.isoladoSurvivalUsed = false;
             state.finalDeterminationUsed = false;
             state.bondHelpUsed = false;
             state.combatId = '';

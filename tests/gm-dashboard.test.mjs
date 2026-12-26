@@ -254,7 +254,6 @@ describe('gm-dashboard', () => {
         const combatBoard = config.content.split('<div class="na-gm-mini-sections">')[1];
         assert.doesNotMatch(combatBoard, /Classe|Origem|Respiração|Esquiva|Bloqueio/);
         assert.match(config.content, /<details class="na-gm-tools">/);
-        assert.match(config.content, /data-gm-tool="ceremony"/);
         assert.match(config.content, /data-gm-tool="create-form"/);
         toolClick({ target: { closest: () => ({ dataset: { gmTool: 'create-form' } }) } });
         assert.deepEqual(dispatched, [{ actorUuid: null }]);

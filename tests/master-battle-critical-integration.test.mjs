@@ -82,39 +82,6 @@ function statusOf(target) {
     return parseStatusState(props.status_slayer_dados ?? props.status_oni_dados);
 }
 
-test('dano de arma crítico confirmado soma Impacto uma vez e renova 1d4 separado do Sangramento alheio', async () => {
-    const { weapon, target } = setup();
-    target.system.props.status_slayer_dados = JSON.stringify({ active: ['sangramento'], effects: {
-        sangramento: { damageFormula: '1d6', sourceName: 'Outra técnica', remainingTurns: 5 },
-    } });
-    chooseCritical('deep-impact');
-    const result = await criticalDamage(weapon);
-    assert.equal(result.finalDamage, 20);
-    assert.equal(result.components.find(component => component.label === 'Impacto Profundo').subtotal, 2);
-    assert.equal(target.system.props.pdv_slayer_dano_tomado, 20);
-    let state = statusOf(target);
-    assert.equal(state.effects[MASTER_BATTLE_BLEEDING].damageFormula, '1d4');
-    assert.equal(state.effects[MASTER_BATTLE_BLEEDING].remainingTurns, 3);
-    assert.equal(state.effects.sangramento.remainingTurns, 5);
-    await processActorStatusTiming(target, 'start');
-    assert.equal(target.system.props.pdv_slayer_dano_tomado, 27);
-    state = statusOf(target);
-    assert.equal(state.effects[MASTER_BATTLE_BLEEDING].remainingTurns, 2);
-    assert.equal(state.effects.sangramento.remainingTurns, 4);
-
-    chooseCritical('open-guard', 'FOR');
-    await criticalDamage(weapon);
-    state = statusOf(target);
-    assert.equal(state.effects[MASTER_BATTLE_BLEEDING].damageFormula, '1d4');
-    assert.equal(state.effects[MASTER_BATTLE_BLEEDING].remainingTurns, 5);
-    assert.equal(state.effects.sangramento.damageFormula, '1d6');
-    assert.equal(state.effects.sangramento.sourceName, 'Outra técnica');
-    assert.equal(state.effects.sangramento.remainingTurns, 4);
-    assert.deepEqual(target.getFlag(MODULE_ID, injuryKey), {
-        id: 'open-guard', combatKey: 'Combat.test', sourceActorUuid: 'Actor.master', expiresAt: null,
-    });
-});
-
 test('Vanilla pede o atributo e aplica Sangramento, com Ferimento Tático restrito ao Homebrew', async () => {
     const { weapon, target } = setup({ vanilla: true });
     const titles = chooseCritical('deep-impact');
@@ -135,28 +102,6 @@ test('arma não proficiente, técnica e crítico marcado somente no diálogo de 
     }
 });
 
-test('relay do GM confirma dano antes de gravar Crítico Brutal e Tendão no alvo real', async () => {
-    const { source, weapon, target } = setup({ minion: true });
-    const rawContext = { critical: true, hostile: true, sourceActorUuid: source.uuid, requireApproval: true,
-        masterBattleCritical: { attribute: 'DEX', injury: 'tendon', weaponId: weapon.id } };
-    foundry.applications.api.DialogV2.wait = async () => ({ approved: false });
-    await assert.rejects(applyOniDamage(target, 8, rawContext), /cancelado/);
-    assert.equal(target.system.props.oni_minion_pdv_dano, 0);
-    assert.equal(statusOf(target).effects[MASTER_BATTLE_BLEEDING], undefined);
-
-    foundry.applications.api.DialogV2.wait = async config => {
-        assert.match(config.content, /Inclui efeitos de Crítico Brutal/);
-        return { approved: true, normalDamage: 8, woundDamage: 0, damageTypes: [] };
-    };
-    game.combat.turn = 1;
-    await applyOniDamage(target, 8, rawContext);
-    assert.equal(target.system.props.oni_minion_pdv_dano, 8);
-    assert.deepEqual(target.getFlag(MODULE_ID, injuryKey), {
-        id: 'tendon', combatKey: 'Combat.test', sourceActorUuid: 'Actor.master', expiresAt: { round: 3, turn: 1 },
-    });
-    await processActorStatusTiming(target, 'start');
-    assert.equal(target.system.props.oni_minion_pdv_dano, 11);
-});
 
 test('Coração Vanilla soma ao Sangramento de contato, depois de o GM aplicar o golpe', async () => {
     const { source, weapon, target } = setup({ vanilla: true, minion: true });

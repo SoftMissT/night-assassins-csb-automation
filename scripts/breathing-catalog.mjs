@@ -129,9 +129,25 @@ export async function importBreathingForms(actor, breathingName, options = {}) {
             ok: false,
             reason: 'Template de Forma ausente neste mundo: peça ao GM para abrir o hub uma vez.',
         };
+    const clone = globalThis.foundry?.utils?.deepClone ?? ((v) => structuredClone(v));
+    const templateDoc = globalThis.game?.items?.get?.(templateId);
+    const templateLayout = templateDoc?.system
+        ? {
+              ...(templateDoc.system.body ? { body: clone(templateDoc.system.body) } : {}),
+              ...(templateDoc.system.header ? { header: clone(templateDoc.system.header) } : {}),
+              ...(templateDoc.system.display ? { display: clone(templateDoc.system.display) } : {}),
+              ...(templateDoc.system.hidden ? { hidden: clone(templateDoc.system.hidden) } : {}),
+              ...(templateDoc.system.attributeBar
+                  ? { attributeBar: clone(templateDoc.system.attributeBar) }
+                  : {}),
+              ...(templateDoc.system.templateSystemUniqueVersion !== undefined
+                  ? { templateSystemUniqueVersion: templateDoc.system.templateSystemUniqueVersion }
+                  : {}),
+          }
+        : {};
     const data = missing.map(({ _id, _key, folder, _stats, ...document }) => ({
         ...document,
-        system: { ...document.system, template: templateId },
+        system: { ...templateLayout, ...document.system, template: templateId },
         flags: {
             ...(document.flags ?? {}),
             [MODULE_ID]: { ...(document.flags?.[MODULE_ID] ?? {}), breathingImported: true },

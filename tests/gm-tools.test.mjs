@@ -39,10 +39,9 @@ describe('gm-tools: registro', () => {
         assert.equal(new Set(keys).size, keys.length);
         for (const key of [
             'rest', 'status', 'actions', 'resistances', 'life-death', 'recovery', 'advanced-states',
-            'interlude', 'oni-regen', 'attribute-snapshot',
-            'ceremony', 'blood-pact-ritual', 'blade-soul', 'resistance-awakening', 'consequence', 'awaken',
-            'diagnostic', 'repair-weapons', 'repair-breathings', 'duplicate-weapons', 'create-item',
-            'create-generic-item', 'create-special-weapon', 'rules-table',
+            'oni-regen', 'attribute-snapshot',
+            'diagnostic', 'repair-weapons', 'repair-breathings', 'create-form', 'sync-templates',
+            'duplicate-weapons', 'create-item', 'create-generic-item',
         ])
             assert.ok(keys.includes(key), key);
     });
@@ -51,7 +50,7 @@ describe('gm-tools: registro', () => {
         const html = gmToolsMarkup();
         for (const tool of GM_TOOLS)
             assert.equal(html.split(`data-gm-tool="${tool.key}"`).length, 2, tool.key);
-        assert.equal(html.split('name="na-gm-tool-group"').length, 4);
+        assert.equal(html.split('name="na-gm-tool-group"').length, 3);
         assert.doesNotMatch(html, /<script|onclick=/iu);
     });
 });
@@ -91,22 +90,6 @@ describe('gm-tools: execução', () => {
         setup({ api: { openRestManager: (o) => calls.push(o) } });
         assert.equal(await runGmTool('rest'), true);
         assert.deepEqual(calls, [{ actorUuid: 'Actor.a' }, { actorUuid: null }]);
-    });
-
-    it('Dupla Alma exige exatamente um personagem e passa actor + actorUuid', async () => {
-        const calls = [];
-        const api = { openDualSoulCeremony: (o) => calls.push(o) };
-        let notices = setup({ api });
-        assert.equal(await runGmTool('ceremony'), false);
-        assert.match(notices.warn[0], /portador|personagem/iu);
-        notices = setup({ api, controlled: [token('Actor.a'), token('Actor.b')] });
-        assert.equal(await runGmTool('ceremony'), false);
-        assert.match(notices.warn[0], /somente um token/iu);
-        setup({ api, controlled: [token('Actor.a')] });
-        assert.equal(await runGmTool('ceremony'), true);
-        assert.equal(calls.length, 1);
-        assert.equal(calls[0].actorUuid, 'Actor.a');
-        assert.equal(calls[0].actor.uuid, 'Actor.a');
     });
 
     it('API ausente avisa para atualizar o módulo, sem lançar', async () => {

@@ -4,12 +4,7 @@
 
 import { normalizeAbilityKey, parseLevel, parseNumber } from './parsing.mjs';
 import { hasBreathingPassive } from './breathing-passive-rules.mjs';
-import { foxPassiveBonuses } from './fox-passive-service.mjs';
-import { metalForgeBonuses } from './metal-forge-passive.mjs';
-import { soundPassiveBonuses } from './sound-passive-service.mjs';
-import { windCurrentBonuses } from './wind-current-passive.mjs';
-import { effectiveRulesAbility, isHomebrewExtra, ruleVariant, vanillaDerivedBonuses } from './rules-profile.mjs';
-import { bladeSoulDerivedBonuses } from './blade-soul-core.mjs';
+import { effectiveRulesAbility, ruleVariant, vanillaDerivedBonuses } from './rules-profile.mjs';
 
 export const DERIVED_BONUS_CHANNELS = Object.freeze([
     'acerto',
@@ -244,37 +239,18 @@ export function resolveSlayerDerivedBonuses(props = {}, context = {}) {
     for (const [channel, value] of Object.entries(metalValues)) {
         add({ channel, value, label: 'Metal / Cor', origin: 'Metal' });
     }
-    if (metalVariant !== 'vanilla') {
-        for (const source of bladeSoulDerivedBonuses(props, { metalVariant })) {
-            add(source);
-        }
-    }
     for (const source of vanillaDerivedBonuses(props, {
         ...context, ruleVariants: { habilidades: abilityVariant, metal: metalVariant, origens: context.rulesProfile ?? ruleVariant('origens') },
     })) add(source);
 
-    if (isHomebrewExtra('olhos_escarlate') && hasBreathingPassive(props, 'Raposa')) {
+    if (hasBreathingPassive(props, 'Raposa')) {
         add({ channel: 'acerto', value: -1, label: 'Olhos Escarlate', origin: 'Respiração da Raposa' });
-        // Livro base p. 65: o +1 de PDR máximo vale só no Nível 1 de Respiração. No Vanilla, o
-        // bônus dos níveis 2 a 4 não existe; a variante Homebrew mantém o que já estava.
+        // Livro base p. 65: o +1 de PDR máximo vale só no Nível 1 de Respiração.
         const breathLevel = parseNumber(props.nvl_respiracao_num ?? props.respiracao_nivel ??
             props.nivel_respiracao ?? props.nvl_respiracao);
-        if (ruleVariant('respiracao') !== 'vanilla' || breathLevel === 1)
+        if (breathLevel === 1)
             add({ channel: 'pdrMaximo', value: 1, label: 'Olhos Escarlate', origin: 'Respiração da Raposa' });
     }
-
-    const fox = foxPassiveBonuses(props);
-    const metalForge = metalForgeBonuses(props);
-    const soundScore = soundPassiveBonuses(props);
-    const windCurrent = windCurrentBonuses(props);
-    for (const [channel, value, label] of [
-        ['acerto', isHomebrewExtra('veus') ? fox.acerto : 0, 'Véus da Raposa'],
-        ['esquiva', isHomebrewExtra('veus') ? fox.esquiva : 0, 'Véus da Raposa'],
-        ['bloqueio', metalForge.bloqueio, 'Forja Viva / Metal Branco'],
-        ['bloqueio', soundScore.bloqueio, 'Partitura Musical'], ['esquiva', soundScore.esquiva, 'Partitura Musical'],
-        ['bloqueio', hasBreathingPassive(props, 'Vento') && windCurrent.mode === 'uncontrolled' ? -2 : 0, 'Furacão Descontrolado'],
-        ['esquiva', hasBreathingPassive(props, 'Vento') && windCurrent.mode === 'uncontrolled' ? -2 : 0, 'Furacão Descontrolado'],
-    ]) add({ channel, value, label, origin: 'Respiração' });
 
     for (const channel of SHEET_CHANNELS) {
         const keyName = channel === 'danoFixo' ? 'dano' : channel;

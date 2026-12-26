@@ -21,12 +21,11 @@ import {
 } from './slayer/companion-oni-service.mjs';
 import { hasBreathingPassive } from './breathing-passive-rules.mjs';
 import {
-    combatPassiveBonuses,
     passiveExecutionId,
     recordBreathingPassiveEvent,
 } from './breathing-combat-passives.mjs';
 import { resolveSheetAttribute } from './sheet-attributes.mjs';
-import { isHomebrewExtra, ruleVariant } from './rules-profile.mjs';
+import { ruleVariant } from './rules-profile.mjs';
 import { oniSpecializationAbility, TITAN } from './oni/specialization-rules.mjs';
 import { breathingResourceKeys } from './actor-resources.mjs';
 import { openHitConfirmationDialog, openHitDialog } from './dialogs/hit-dialog.mjs';
@@ -75,10 +74,6 @@ import {
     snowStatePatch,
     spendFreezeForRestriction,
 } from './snow-breathing-service.mjs';
-import {
-    consumeCombatManeuverPending,
-    resolveCombatManeuverBonuses,
-} from './combat-maneuver-service.mjs';
 async function waitForHitRoll3d(message) {
     const wait = globalThis.game?.dice3d?.waitFor3DAnimationByMessageID;
     if (!message?.id || typeof wait !== 'function') return false;
@@ -228,21 +223,13 @@ async function doRoll({
     oniMargin = null,
     overrideCritical = null,
     firstAttemptBonus = 0,
-    firstAttemptAdvantage = false,
     disableExtraAttacks = false,
     forcedRollCount,
     passiveEvent = null,
     counterattack = null,
-    cancelAdvantage = false,
     nitoryuActions = null,
     attackSequence = null,
 }) {
-    if (cancelAdvantage && mode === 'advantage') mode = 'normal';
-    if (cancelAdvantage && statusEffects.mode === 'advantage')
-        statusEffects = {
-            ...statusEffects,
-            mode: 'normal',
-        };
     mode = mergeRollMode(mode, statusEffects.mode);
     const { extra, display } = parseBonus(bonusRaw);
     let maximum =
@@ -338,9 +325,7 @@ async function doRoll({
         });
         const kakushiAdvantage = index === 0 && kakushiRollEffect(actor).advantage;
         const attemptMode =
-            index === 0 && (firstAttemptAdvantage || kakushiAdvantage)
-                ? mergeRollMode(mode, 'advantage')
-                : mode;
+            index === 0 && kakushiAdvantage ? mergeRollMode(mode, 'advantage') : mode;
         const formula = buildFormula(
             attemptMode,
             attemptAttrVal,
@@ -387,9 +372,14 @@ async function doRoll({
             : maximum > 1
               ? ` ${index + 1}/${maximum}`
               : '';
+        const preNatural = naturalD20(roll);
+        const fumbleLine =
+            preNatural === 1
+                ? ' | 💥 CRÍTICO NEGATIVO (1): erro automático — concede 1 Ataque de Oportunidade único e básico ao defensor'
+                : '';
         let message = await roll.toMessage(
             {
-                flavor: `${actionLabel ? `${actionLabel} · ` : ''}Acerto${countLine} (${modeLabel}) ${secondaryAttack ? 'sem atributo' : `${attrName} ${attrVal}`}${bonusLine}${statusLine}${cdLine}${pressure.bonus ? ' | Pressão de Combate +1' : ''}`,
+                flavor: `${actionLabel ? `${actionLabel} · ` : ''}Acerto${countLine} (${modeLabel}) ${secondaryAttack ? 'sem atributo' : `${attrName} ${attrVal}`}${bonusLine}${statusLine}${cdLine}${pressure.bonus ? ' | Pressão de Combate +1' : ''}${fumbleLine}`,
                 speaker: ChatMessage.getSpeaker({
                     actor,
                 }),
@@ -442,6 +432,7 @@ async function doRoll({
         const inCriticalRange =
             statusEffects.criticalAllowed !== false &&
             weapon?.criticalDisabled !== true &&
+            natural > 1 &&
             natural >= criticalThreshold;
         // Golpe extra da Manopla vale também dentro de Forma de sequência (regra do operador, 2026-11-23):
         // ele conta para os erros e não troca o dano da Forma (o dano é o pool, em breathing-pipeline).
@@ -653,7 +644,7 @@ export async function rollHit(options) {
         ...weapon,
         effectiveCritical: effectiveWeaponCritical({
             base: weapon.critical,
-            state: isHomebrewExtra('extras_pedra') ? passiveState : {},
+            state: {},
             strength: strength ?? 0,
             floor: criticalFloor,
         }),
@@ -691,11 +682,17 @@ export async function rollHit(options) {
     const oniUnarmedCritical = oniBasicAttack
         ? oniSpecializationAbility(props, TITAN, 'C')?.unarmedCritical
         : undefined;
+    const { listChainableBreathForms } = await import('./attack-follow-up.mjs');
+    const usableForms =
+        options.isTechnique !== true && !requiredWeaponId && actorKind(actor) === 'slayer'
+            ? listChainableBreathForms(actor)
+            : [];
     const dialogResult = await openHitDialog({
         attrName,
         attrVal,
         color,
         weapons,
+        usableForms,
         requiredWeapon: Boolean(requiredWeaponId),
         oniBasicAttack,
         oniUnarmedCritical,
@@ -704,6 +701,14 @@ export async function rollHit(options) {
         missLimit: options.attackSequence?.missLimit,
     });
     if (!dialogResult) return;
+    if (dialogResult.attackKind === 'forma') {
+        if (!dialogResult.formItemUuid) {
+            ui.notifications?.warn?.('Selecione qual Forma de Respiração deseja usar.');
+            return;
+        }
+        const { useBreathForm } = await import('./breath-service.mjs');
+        return useBreathForm({ actorUuid: actor.uuid, itemUuid: dialogResult.formItemUuid });
+    }
     if (options.forceActionType) dialogResult.actionType = String(options.forceActionType);
     const breathingState = parseWaterBreathingState(props.resp_agua_estado);
     const breathHit = breathingState.nextHit;
@@ -735,7 +740,6 @@ export async function rollHit(options) {
     // usado para snowPenalty (penalidade lida do alvo e aplicada ao atacante).
     const targetedActors = [...selectedTargets].map((token) => token.actor).filter(Boolean);
     if (
-        isHomebrewExtra('olhos_escarlate') &&
         (dialogResult.physicalSurprise || options.physicalSurprise) &&
         targetedActors.some((target) => hasBreathingPassive(target.system?.props, 'Raposa'))
     ) {
@@ -744,11 +748,6 @@ export async function rollHit(options) {
         );
         if (dialogResult.mode === 'advantage') dialogResult.mode = 'normal';
     }
-    const maneuverTargetUuid = targetedActors[0]?.uuid ?? '';
-    const maneuverBonuses = resolveCombatManeuverBonuses(actor, {
-        targetUuid: maneuverTargetUuid,
-        channel: 'acerto',
-    });
     const combatantActors = [...(game.combat?.combatants ?? [])]
         .map((combatant) => combatant.actor)
         .filter(Boolean);
@@ -814,16 +813,6 @@ export async function rollHit(options) {
                       },
                   ]
                 : []),
-            ...(maneuverBonuses.attackBonus
-                ? [
-                      {
-                          channel: 'acerto',
-                          value: maneuverBonuses.attackBonus,
-                          label: 'Manobra',
-                          origin: 'Manobra de Combate',
-                      },
-                  ]
-                : []),
         ],
     });
     const hitBonus = derivedBonuses.channels.acerto.total;
@@ -863,28 +852,9 @@ export async function rollHit(options) {
         breathHit?.advantage ||
         flameHit?.advantage ||
         mistHit?.advantage ||
-        maneuverBonuses.advantage ||
         windAdvantageAvailable
             ? mergeRollMode(dialogResult.mode, 'advantage')
             : dialogResult.mode;
-    const passiveBonuses = combatPassiveBonuses(props);
-    const eligibleFoxAttack = dialogResult.actionType === 'ataque' || classTechniquePending;
-    const firstAttemptAdvantage =
-        eligibleFoxAttack &&
-        passiveBonuses.fox.attackAdvantage &&
-        !passiveBonuses.fox.incomingAttackDisadvantage;
-    if (eligibleFoxAttack && passiveBonuses.fox.attackAdvantage && !firstAttemptAdvantage)
-        requestedMode = mergeRollMode(requestedMode, 'advantage');
-    if (
-        targetedActors.some(
-            (target) =>
-                combatPassiveBonuses(target.system?.props ?? {}).fox.incomingAttackDisadvantage
-        )
-    )
-        requestedMode = mergeRollMode(requestedMode, 'disadvantage');
-    const advantageCancelTargets = targetedActors.filter(
-        (target) => target.getFlag?.(MODULE_ID, 'soundCancelAdvantage')?.attackerUuid === actor.uuid
-    );
     const weapon =
         weapons.find(
             (entry) =>
@@ -988,21 +958,22 @@ export async function rollHit(options) {
         dialogResult.actionType === 'ataque' &&
         !classTechniquePending &&
         !poisonExtraUsed;
-    // Marca do Caçador: margem de crítico só contra Oni e Frequência Cardíaca Elevada (1×/turno).
+    // Marca do Caçador: margem de crítico só contra Oni e Frequência Cardíaca Elevada (1×/combate).
     // ponytail: com arma Nitoryu/Ryōtō o ataque adicional segue a regra de 2º golpe (sem FOR/DEX);
     // para separar, o doRoll precisaria marcar quais tentativas são do rider.
     const markMargin = markCriticalMargin(props, {
         targetIsOni: targetedActors.some((target) => actorKind(target) === 'oni'),
     });
+    const combatKey = globalThis.game?.combat?.id ? String(globalThis.game.combat.id) : 'local';
     const markExtraFlag = actor.getFlag?.(MODULE_ID, 'markExtraAttack');
-    const markExtraUsed =
-        combatRound !== null &&
-        markExtraFlag?.round === combatRound &&
-        markExtraFlag?.turn === combatTurn;
+    const markExtraUsed = Boolean(
+        markExtraFlag &&
+            (markExtraFlag.combatId ? markExtraFlag.combatId === combatKey : combatRound !== null)
+    );
     const markExtra = markExtraAttack(props, {
         actionType: dialogResult.actionType,
         classTechniquePending,
-        usedThisTurn: markExtraUsed,
+        usedThisCombat: markExtraUsed,
     });
     const baseRollCount = Number.isInteger(options.forceRollCount)
         ? Math.max(1, Math.min(20, options.forceRollCount))
@@ -1058,12 +1029,22 @@ export async function rollHit(options) {
         oniMargin: oniUnarmed ? oniUnarmedCritical : null,
         overrideCritical: options.criticalThreshold ?? null,
         firstAttemptBonus:
-            passiveBonuses.sound.acerto +
-            passiveBonuses.wind.acerto +
             Number(Boolean(opening)) -
-            Number(Boolean(guardKey)),
-        firstAttemptAdvantage,
-        cancelAdvantage: advantageCancelTargets.length > 0,
+            Number(Boolean(guardKey)) +
+            (() => {
+                const riposte = actor.getFlag?.(MODULE_ID, 'criticalDefenseRiposte');
+                if (!riposte || !(Number(riposte.bonus) > 0)) return 0;
+                const combat = globalThis.game?.combat;
+                if (combat?.id && riposte.combatId && riposte.combatId !== String(combat.id))
+                    return 0;
+                if (
+                    combat?.round !== undefined &&
+                    riposte.round !== undefined &&
+                    Number(combat.round) > Number(riposte.round) + 1
+                )
+                    return 0;
+                return Number(riposte.bonus);
+            })(),
         counterattack,
         disableExtraAttacks:
             options.noPassiveGeneration === true || Number.isInteger(options.forceRollCount),
@@ -1084,6 +1065,9 @@ export async function rollHit(options) {
     if (guardKey && result?.attempts?.length)
         await consumeCompanionGuard(actor, guardTarget, guardKey);
     if (opening && result?.attempts?.length) await consumeCompanionCoordination(actor, opening);
+    if (result?.attempts?.length && actor.getFlag?.(MODULE_ID, 'criticalDefenseRiposte')) {
+        await actor.unsetFlag?.(MODULE_ID, 'criticalDefenseRiposte');
+    }
     if (
         counterattackTarget &&
         result?.misses > 0 &&
@@ -1101,21 +1085,14 @@ export async function rollHit(options) {
         await registerCoordinatedHit(actor, targetedActors[0], {
             breathing: classTechniquePending && Boolean(formId),
         });
-    if (result?.attempts?.length)
-        for (const target of advantageCancelTargets)
-            await target.unsetFlag?.(MODULE_ID, 'soundCancelAdvantage');
-    if (result)
-        await consumeCombatManeuverPending(actor, {
-            targetUuid: maneuverTargetUuid,
-            part: 'hit',
-        });
     if (poisonExtraAttack && result && combatRound !== null)
         await actor.setFlag?.(MODULE_ID, 'poisonExtraAttack', {
             round: combatRound,
             turn: combatTurn,
         });
-    if (markExtra && result && combatRound !== null)
+    if (markExtra && result)
         await actor.setFlag?.(MODULE_ID, 'markExtraAttack', {
+            combatId: combatKey,
             round: combatRound,
             turn: combatTurn,
         });
@@ -1423,24 +1400,6 @@ export async function rollHit(options) {
                 targets: options.targets,
             });
         }
-    }
-    if (
-        finalResult?.attempts?.length &&
-        options.autoDamage !== false &&
-        !options.noPassiveGeneration &&
-        !classTechniquePending &&
-        dialogResult.actionType === 'ataque' &&
-        targetedActors.length === 1 &&
-        combatPassiveBonuses(actor.system?.props ?? {}).sound.nightcoreAvailable
-    ) {
-        const { activateSoundPassive } = await import('./sound-passive-service.mjs');
-        const { executeCombatPassive } = await import('./combat-passive-execution.mjs');
-        const extra = await activateSoundPassive(actor, 'nightcore', {
-            baseActionType: 'ataque',
-            targetUuid: targetedActors[0].uuid,
-            execute: (plan) => executeCombatPassive(actor, plan),
-        });
-        if (extra.reason) ui.notifications.warn(extra.reason);
     }
     return finalResult;
 }

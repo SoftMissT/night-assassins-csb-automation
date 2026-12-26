@@ -2,9 +2,21 @@
     "schemaVersion": 1,
     "source": "Mecânicas para fazer na ficha/Onis/Guia de Criação Rápida Minions Onis.md",
     "types": {
-        "fraco": { "pdvBase": 8, "pdkBase": 2, "levelOffset": -5 },
-        "comum": { "pdvBase": 12, "pdkBase": 4, "levelOffset": -4 },
-        "forte": { "pdvBase": 16, "pdkBase": 6, "levelOffset": -3 }
+        "fraco": {
+            "pdvBase": 8,
+            "pdkBase": 2,
+            "levelOffset": -5
+        },
+        "comum": {
+            "pdvBase": 12,
+            "pdkBase": 4,
+            "levelOffset": -4
+        },
+        "forte": {
+            "pdvBase": 16,
+            "pdkBase": 6,
+            "levelOffset": -3
+        }
     },
     "levelMin": 1,
     "levelMax": 6,
@@ -13,37 +25,85 @@
             "id": "bruto",
             "name": "Bruto",
             "description": "Oni forte, agressivo, Titan ou esmagador",
-            "attributes": { "for": 4, "vit": 3, "fdv": 2, "dex": 1, "int": 0, "sab": 1, "car": 0 }
+            "attributes": {
+                "for": 4,
+                "vit": 3,
+                "fdv": 2,
+                "dex": 1,
+                "int": 0,
+                "sab": 1,
+                "car": 0
+            }
         },
         {
             "id": "rapido",
             "name": "Rápido",
             "description": "Oni corredor, emboscador ou Caçador Noturno",
-            "attributes": { "dex": 4, "sab": 3, "fdv": 2, "vit": 1, "for": 1, "int": 0, "car": 0 }
+            "attributes": {
+                "dex": 4,
+                "sab": 3,
+                "fdv": 2,
+                "vit": 1,
+                "for": 1,
+                "int": 0,
+                "car": 0
+            }
         },
         {
             "id": "resistente",
             "name": "Resistente",
             "description": "Guarda, parede ou Oni difícil de derrubar",
-            "attributes": { "vit": 4, "for": 3, "fdv": 2, "dex": 1, "int": 0, "sab": 1, "car": 0 }
+            "attributes": {
+                "vit": 4,
+                "for": 3,
+                "fdv": 2,
+                "dex": 1,
+                "int": 0,
+                "sab": 1,
+                "car": 0
+            }
         },
         {
             "id": "toxico",
             "name": "Tóxico",
             "description": "Oni venenoso, doente ou contaminado",
-            "attributes": { "vit": 4, "dex": 3, "car": 2, "fdv": 1, "for": 1, "int": 0, "sab": 0 }
+            "attributes": {
+                "vit": 4,
+                "dex": 3,
+                "car": 2,
+                "fdv": 1,
+                "for": 1,
+                "int": 0,
+                "sab": 0
+            }
         },
         {
             "id": "tecnico",
             "name": "Técnico",
             "description": "Oni com truque, fios, lâmina ou pequeno Kekkijutsu",
-            "attributes": { "int": 4, "dex": 3, "fdv": 2, "sab": 1, "for": 0, "vit": 1, "car": 0 }
+            "attributes": {
+                "int": 4,
+                "dex": 3,
+                "fdv": 2,
+                "sab": 1,
+                "for": 0,
+                "vit": 1,
+                "car": 0
+            }
         },
         {
             "id": "intimidador",
             "name": "Intimidador",
             "description": "Oni que grita, assusta ou comanda outros minions",
-            "attributes": { "car": 4, "fdv": 3, "vit": 2, "for": 1, "dex": 0, "int": 1, "sab": 0 }
+            "attributes": {
+                "car": 4,
+                "fdv": 3,
+                "vit": 2,
+                "for": 1,
+                "dex": 0,
+                "int": 1,
+                "sab": 0
+            }
         }
     ],
     "attacks": [

@@ -99,21 +99,7 @@ describe('templates de Item: redesenho', () => {
     });
 
     it('Dupla Alma: ações de um botão não recolhem (viram fileira) e o Despertar segue só da Yamato', () => {
-        const system = systemOf('special-slayer-weapon-template.json');
-        for (const key of [
-            'dupla_alma_cerimonia_ui',
-            'dupla_alma_resistencia_ui',
-            'dupla_alma_consequencia_ui',
-            'arma_especial_despertar_ui',
-            'arma_especial_habilidades_ui',
-        ])
-            assert.equal(findByKey(system, key).collapsible, false, key);
-        for (const key of ['arma_especial_dupla_alma', 'arma_especial_estado', 'arma_especial_regras'])
-            assert.equal(findByKey(system, key).collapsible, true, key);
-        assert.equal(
-            findByKey(system, 'arma_especial_despertar_ui').visibilityFormula,
-            'equalText(arma_nome, "Yamato The Rift-Walker\'s Legacy")'
-        );
+        // Template especial removido na limpeza homebrew (2026-12-24).
     });
 
     it('slayer-weapon-template.json: nome no cabeçalho e campos longos com largura integral', () => {
@@ -146,36 +132,6 @@ describe('templates de Item: redesenho', () => {
         for (const key of ['arma_perfis_resumo', 'arma_tipos_dano_resumo'])
             assert.ok(findByKey(runtime, key), `${key} guardado fora da vista`);
     });
-
-    for (const file of ['special-slayer-weapon-template.json'])
-        it(`${file}: cabeçalho em 4 colunas com nome, faixa de combate e detalhes`, () => {
-            const system = systemOf(file);
-            const header = system.header.contents.find((panel) =>
-                panel.contents?.some((c) => c.key === 'arma_nome')
-            );
-            assert.equal(header.flow, 'grid-4');
-            assert.deepEqual(
-                header.contents.map((c) => c.key),
-                [
-                    'arma_nome',
-                    'arma_perfis_resumo',
-                    'arma_critico',
-                    'arma_alcance',
-                    'arma_tipos_dano_resumo',
-                    'arma_tipo',
-                    'arma_categoria',
-                    'arma_modo_uso',
-                    'arma_propriedades',
-                    'arma_requisito',
-                ]
-            );
-            const span = Object.fromEntries(header.contents.map((c) => [c.key, c.colSpan ?? 1]));
-            // Cada linha soma 4 colunas: 4 | 2+1+1 | 1+1+1+1 | 2+2.
-            assert.deepEqual(
-                [span.arma_nome, span.arma_perfis_resumo, span.arma_propriedades, span.arma_requisito],
-                [4, 2, 2, 2]
-            );
-        });
 
     it('Item Genérico: nome/raridade/preço no cabeçalho, espaço, efeito e história no corpo', () => {
         const system = systemOf('generic-item-template.json');

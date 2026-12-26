@@ -3,7 +3,7 @@ import { parseNumber } from './parsing.mjs';
 
 import { createRequiredCounters, emptyUses } from './action-counters.mjs';
 const TURN_KEYS = Object.freeze(['movimento', 'ataque', 'especial']);
-const ROUND_KEYS = Object.freeze(['unica', 'reacao', 'lendaria']);
+const ROUND_KEYS = Object.freeze(['unica', 'reacao']);
 const requiredCounters = createRequiredCounters(TURN_KEYS, ROUND_KEYS);
 
 
@@ -44,7 +44,6 @@ export function oniActionMaximums(props = {}) {
         especial: bonus('especial'),
         unica: 1,
         reacao: bonus('reacao'),
-        lendaria: Math.max(0, Math.trunc(parseNumber(props.acoes_oni_lendaria_maximo))),
     };
 }
 

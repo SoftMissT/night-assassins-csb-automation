@@ -29,13 +29,4 @@ describe('HUD de Item', () => {
     test('Item genérico não ganha HUD de arma', () => {
         assert.equal(itemHudMarkup({ type: 'equippableItem', system: { props: {} } }), '');
     });
-
-    test('arma especial mantém ações de rolagem, mas não grava perfil normal', () => {
-        const html = itemHudMarkup({
-            ...weapon(),
-            system: { template: 'NASpecialWeaponTpl00001', props: { arma_nome: 'Rebellion', arma_categoria: 'especial' } },
-        });
-        assert.match(html, /data-na-item-action="roll"/);
-        assert.doesNotMatch(html, /data-na-item-action="save"/);
-    });
 });

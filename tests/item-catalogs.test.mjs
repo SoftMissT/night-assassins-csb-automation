@@ -49,7 +49,7 @@ describe('pack de Respirações', () => {
 });
 
 describe('catálogo de Respirações', () => {
-    it('o catálogo de fonte conhece as 44 Respirações do sistema, e publica as 11 pedidas pelo operador', async () => {
+    it('o catálogo de fonte conhece as 36 Respirações oficiais, e publica as 11 pedidas pelo operador', async () => {
         const documents = await breathingDocuments();
         const folders = documents.filter(
             (document) =>
@@ -59,10 +59,10 @@ describe('catálogo de Respirações', () => {
         const items = documents.filter((document) => document.type === 'equippableItem');
         assert.equal(
             BREATHING_CATALOG.length,
-            44,
-            'catálogo de fonte continua completo, mesmo sem publicar tudo'
+            36,
+            '2026-12-24: só as 36 raízes oficiais dos PDFs (as 8 homebrew saíram)'
         );
-        assert.equal(BREATHING_FOLDER_NAMES.length, 44);
+        assert.equal(BREATHING_FOLDER_NAMES.length, 36);
         assert.equal(
             PUBLISHED_BREATHINGS.length,
             11,
@@ -103,7 +103,7 @@ describe('catálogo de Respirações', () => {
                 .filter((document) => document.type === 'equippableItem')
                 .map((document) => document.system?.props?.respiracao_nome)
         );
-        for (const name of ['Vento', 'Chamas', 'Som', 'Sonhos', 'Água', 'Pedra', 'Metal', 'Eclipse', 'Raposa', 'Neve'])
+        for (const name of ['Vento', 'Chamas', 'Som', 'Sonhos', 'Água', 'Pedra', 'Metal', 'Eclipse', 'Raposa', 'Neve', 'Névoa'])
             assert.ok(names.has(name), `${name} publicada`);
     });
 
@@ -145,6 +145,8 @@ describe('catálogo de Respirações', () => {
         assert.equal(storm.system.props.tem_nvl2, 0);
         assert.equal(storm.system.props.tem_nvl3, 1);
         assert.equal(storm.system.props.nvl3_dano, '8d8');
+        const sky = flames.find((item) => item.system.props.forma_id === 'chamas_03');
+        assert.equal(sky.system.props.nvl1_dano, '', 'Céu em Chamas Vanilla não vaza dano Homebrew');
     });
 
     it('publica Universo Flamejante na ID original com quatro níveis e dano de Ataque Padrão', async () => {
@@ -159,8 +161,8 @@ describe('catálogo de Respirações', () => {
         assert.equal(props.tipo_manobra, 'Ação Única');
         assert.equal(props.forma_ataque_padrao, 1);
         assert.equal(props.tem_requisito, 0);
-        assert.match(props.descricao, /6 Pontos de Esquentar na arma/u);
-        assert.match(props.descricao, /2 Pontos de Esquentar adicionais/u);
+        assert.match(props.descricao, /5 Pontos de Fogo Fátuo na arma/u);
+        assert.match(props.descricao, /7 Pontos de Brasas Ardentes/u);
         assert.doesNotMatch(props.descricao, /Cauterizar/u);
         const levels = [1, 2, 3, 4].map((level) => [
             props[`tem_nvl${level}`],
@@ -332,12 +334,6 @@ it('publica Chamas na pasta pública e sem travessão artificial', async () => {
     assert.equal(flameForm.name.includes(' — '), false);
 });
 
-async function specialWeaponCatalog() {
-    return JSON.parse(
-        await readFile(new URL('../catalogs/special-weapons.json', import.meta.url), 'utf8')
-    );
-}
-
 async function normalWeaponSourceNames() {
     return (await sourceDocuments('../data/catalog-source/weapons/'))
         .map((document) => document.name)
@@ -356,39 +352,21 @@ describe('catálogo de armas Slayer', () => {
                 .filter((document) => document.type === '_equippableItemTemplate')
                 .map((document) => document._id)
                 .sort(),
-            ['NAGenericItem001', 'NASpecialWeaponTpl00001', 'NAWeaponTpl00001'],
-            'o Compêndio publica os templates de arma, arma especial e Item Genérico'
-        );
-        assert.equal(
-            documents.some((document) => document._id === 'NASpecialWeaponTpl00001'),
-            true,
-            'o template de Arma Especial volta ao Compêndio para o criador'
+            ['NAGenericItem001', 'NAWeaponTpl00001'],
+            '2026-12-24: o template de Arma Especial saiu do Compêndio com as crossover'
         );
         const folders = documents.filter((document) => String(document._key).startsWith('!folders!'));
         assert.deepEqual(
             folders.map((folder) => folder._id),
             ['02e48b1127bca24a'],
-            'pasta de especiais vazia não é publicada'
+            'pasta de especiais não existe mais'
         );
     });
 
-    it('as dezessete especiais vivem no catálogo interno, fora do Compêndio', async () => {
-        const catalog = await specialWeaponCatalog();
-        assert.equal(catalog.format, 1);
-        assert.equal(catalog.documents.length, 17);
-        assert.ok(catalog.documents.every((item) => item.system.props.arma_categoria === 'especial'));
-    });
-
-    it('armas normais do Compêndio e especiais do catálogo seguem o contrato de dados', async () => {
+    it('armas normais do Compêndio seguem o contrato de dados', async () => {
         const documents = await sourceDocuments('../build/compendium/armas-slayer/');
-        const weapons = [
-            ...documents.filter((document) => document.type === 'equippableItem'),
-            ...(await specialWeaponCatalog()).documents,
-        ];
-        const expectedNames = [
-            ...(await normalWeaponSourceNames()),
-            ...(await specialWeaponCatalog()).documents.map((item) => item.name),
-        ].sort();
+        const weapons = documents.filter((document) => document.type === 'equippableItem');
+        const expectedNames = await normalWeaponSourceNames();
         assert.deepEqual(weapons.map((item) => item.name).sort(), expectedNames);
         assert.ok(weapons.every((item) => item.system?.props?.inventario_categoria === 'arma'));
         assert.ok(
@@ -397,18 +375,8 @@ describe('catálogo de armas Slayer', () => {
             ),
             'descrições de armas devem ser HTML do Foundry'
         );
-        const normalWeapons = weapons.filter((item) => item.system.props.arma_categoria !== 'especial');
-        const specialWeapons = weapons.filter((item) => item.system.props.arma_categoria === 'especial');
-        assert.equal(normalWeapons.length, 26);
-        assert.equal(specialWeapons.length, 17);
-        assert.ok(normalWeapons.every((item) => item.system?.template === 'NAWeaponTpl00001'));
-        assert.ok(
-            specialWeapons.every(
-                (item) =>
-                    item.system?.template === 'NASpecialWeaponTpl00001' &&
-                    item.folder === '1d69316b98fed3ee'
-            )
-        );
+        assert.equal(weapons.length, 26);
+        assert.ok(weapons.every((item) => item.system?.template === 'NAWeaponTpl00001'));
         assert.ok(
             weapons.every(
                 (item) =>
@@ -428,7 +396,6 @@ describe('catálogo de armas Slayer', () => {
         const doubleBlade = weapons.find((item) => item.name === 'Double Blade');
         const katana = weapons.find((item) => item.name === 'Katana');
         const manoplas = weapons.find((item) => item.name === 'Manoplas / Soqueiras');
-        const rebellion = weapons.find((item) => item.name === 'Rebellion');
         assert.equal(doubleBlade.system.props.arma_critico, 19);
         assert.equal(katana.system.props.arma_critico, 20);
         assert.equal(manoplas.system.props.arma_critico, 20);
@@ -447,12 +414,6 @@ describe('catálogo de armas Slayer', () => {
             'FOR',
         ]);
         assert.deepEqual(JSON.parse(cutelos.system.props.arma_tipos_dano_json), ['cortante']);
-        assert.equal(rebellion.system.template, 'NASpecialWeaponTpl00001');
-        assert.equal(rebellion.folder, '1d69316b98fed3ee');
-        assert.equal(rebellion.system.props.arma_critico, 19);
-        assert.equal(rebellion.system.props.arma_entidade, 'Isis');
-        assert.equal(rebellion.system.props.arma_demonio, 'Fenrir');
-        assert.match(rebellion.system.props.arma_regra_completa, /Pacto das Almas/u);
         for (const weapon of weapons) {
             const props = weapon.system.props;
             for (const key of [
@@ -485,7 +446,7 @@ describe('catálogo de armas Slayer', () => {
             },
         });
         assert.ok(
-            normalWeapons.every(
+            weapons.every(
                 (item) => Object.keys(item.system.props.arma_formulas_por_rank).length === 0
             )
         );
@@ -530,10 +491,7 @@ describe('catálogo de armas Slayer', () => {
         assert.match(serialized, /startWithHit/);
         assert.match(serialized, /return '';/);
         assert.doesNotMatch(serialized, /arma_rank_ss_formula|arma_imagem_vertical/);
-        const weapons = [
-            ...documents.filter((document) => document.type === 'equippableItem'),
-            ...(await specialWeaponCatalog()).documents,
-        ];
+        const weapons = documents.filter((document) => document.type === 'equippableItem');
         assert.ok(
             weapons.every(
                 (item) =>
@@ -542,21 +500,6 @@ describe('catálogo de armas Slayer', () => {
             ),
             'o resumo continua sendo gerado nos Items publicados para alimentar a tabela do Actor'
         );
-        const specialTemplate = JSON.parse(
-            await readFile(
-                new URL('../src/templates/items/special-slayer-weapon-template.json', import.meta.url),
-                'utf8'
-            )
-        );
-        const specialSerialized = JSON.stringify(specialTemplate.system);
-        // Contrato v0.3.2: o template especial expõe áreas próprias para
-        // dupla alma, estado e regras, sem recuperar o hint Markdown antigo.
-        assert.doesNotMatch(specialSerialized, /arma_rank_d_formula|arma_rank_ss_formula/);
-        assert.match(specialSerialized, /arma_especial_dupla_alma/);
-        assert.match(specialSerialized, /arma_especial_estado/);
-        assert.match(specialSerialized, /arma_especial_regras/);
-        assert.doesNotMatch(specialSerialized, /arma_especial_contexto_copy1/);
-        assert.doesNotMatch(specialSerialized, /arma_regra_completa_hint/);
         assert.doesNotMatch(serialized, /respiracao_nome|tipo_manobra|Usar Forma/);
         const abilityTitles = JSON.stringify(template.system.body).match(/Habilidade/gu) ?? [];
         assert.equal(abilityTitles.length, 1, 'template normal deve exibir Habilidade uma única vez');
@@ -569,18 +512,15 @@ describe('catálogo de armas Slayer', () => {
         assert.match(serialized, /"key":"tab_usar"[^}]+"visibilityFormula":"forma_passiva != 1"/);
     });
 
-    it('publica os quarenta e três ícones locais sem campo de arte vertical', async () => {
+    it('publica os vinte e seis ícones locais sem campo de arte vertical', async () => {
         const documents = await sourceDocuments('../build/compendium/armas-slayer/');
-        const weapons = [
-            ...documents.filter((document) => document.type === 'equippableItem'),
-            ...(await specialWeaponCatalog()).documents,
-        ];
+        const weapons = documents.filter((document) => document.type === 'equippableItem');
         const illustrated = weapons.filter((item) => item.system?.props?.arma_imagem_vertical);
         const customIcons = weapons.filter((item) =>
             item.img?.startsWith('modules/night-assassins-csb-automation/assets/icons/weapons/')
         );
         assert.equal(illustrated.length, 0);
-        assert.equal(customIcons.length, 43);
+        assert.equal(customIcons.length, 26);
         for (const item of customIcons) {
             const relativePath = item.img.replace('modules/night-assassins-csb-automation/', '../');
             await access(new URL(relativePath, import.meta.url));

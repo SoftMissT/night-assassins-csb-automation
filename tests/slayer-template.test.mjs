@@ -154,6 +154,39 @@ test('template Slayer preserva o dropdown que escolhe DEX ou FOR para Acerto', (
     );
 });
 
+test('dropdowns de Origem do Slayer listam as 7 origens oficiais nos dois ramos', () => {
+    const template = unwrapSlayerTemplate(JSON.parse(fs.readFileSync(templatePath, 'utf8')));
+
+    function find(node, key, found = []) {
+        if (Array.isArray(node)) return node.forEach((entry) => find(entry, key, found));
+        if (!node || typeof node !== 'object') return found;
+        if (node.key === key) found.push(node);
+        Object.values(node).forEach((child) => find(child, key, found));
+        return found;
+    }
+
+    const official = [
+        'origem_aldeao',
+        'origem_civilizado',
+        'origem_criado_exterminador',
+        'origem_isolado',
+        'origem_descendente',
+        'origem_tsuguko',
+        'origem_mestre_uma_coisa',
+    ];
+
+    const homebrewDropdown = find(template.system, 'origem_dropdown');
+    assert.equal(homebrewDropdown.length, 1);
+    assert.deepEqual(
+        homebrewDropdown[0].options.map(({ key }) => key),
+        ['origem_escolha', ...official]
+    );
+
+    const vanillaDropdown = find(template.system, 'na_vanilla_origin');
+    assert.equal(vanillaDropdown.length, 1);
+    assert.deepEqual(vanillaDropdown[0].options.slice(1).map(({ key }) => key), official);
+});
+
 test('nível 14 oferece escolha exclusiva entre bônus de PDV e PDR nos hidden totals', () => {
     const template = unwrapSlayerTemplate(JSON.parse(fs.readFileSync(templatePath, 'utf8')));
 
@@ -540,7 +573,10 @@ test('classe Vanilla exibe o efeito do livro na ficha', () => {
     const text = JSON.stringify(
         unwrapSlayerTemplate(JSON.parse(fs.readFileSync(templatePath, 'utf8')))
     );
-    assert.match(text, /CLASSE VANILLA/);
+    assert.match(text, />CLASSE<\/span>/);
+    assert.doesNotMatch(text, /CLASSE VANILLA/);
+    assert.match(text, /'nvl_6'\)\s*\?\s*'Tsuchinoto'/);
+    assert.doesNotMatch(text, /Suchinoto/);
     for (const key of [
         'slayer_classe_vanilla_mb',
         'slayer_classe_vanilla_veneno',

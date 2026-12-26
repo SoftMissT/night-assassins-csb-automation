@@ -1,7 +1,11 @@
-import originCatalog from '../../catalogs/slayer/origins.json' with { type: 'json' };
+import rulesVanilla from '../../catalogs/rules-vanilla.json' with { type: 'json' };
+
+// 2026-12-24: limpeza homebrew — as 12 origens Slayer do catálogo próprio saíram;
+// as 7 oficiais (p.9) vivem em catalogs/rules-vanilla.json (`slayerOrigin`).
+const SLayerOriginCatalog = rulesVanilla.slayerOrigin ?? {};
 
 function origin(key) {
-    const definition = originCatalog.origins[String(key ?? '')];
+    const definition = SLayerOriginCatalog[String(key ?? '')];
     if (!definition) throw new RangeError(`Origem Slayer desconhecida: ${String(key ?? '')}`);
     return definition;
 }
@@ -10,26 +14,22 @@ export function slayerOriginContract(key) {
     return structuredClone(origin(key));
 }
 
-export function originUnlocksAtLevel(key, rawLevel) {
-    const level = Math.max(0, Math.trunc(Number(rawLevel)) || 0);
-    return structuredClone(origin(key).abilities.filter((ability) => ability.level <= level));
+export function originUnlocksAtLevel(_key, _rawLevel) {
+    // As origens oficiais não têm habilidades mecânicas; N1/N6 são efeitos em texto.
+    return [];
 }
 
 export function allSlayerOriginKeys() {
-    return Object.keys(originCatalog.origins);
+    return Object.keys(SLayerOriginCatalog);
 }
 
 export function validateOriginContract(key) {
     const definition = origin(key);
-    const levels = definition.abilities.map(({ level }) => level);
     return {
         valid:
             Number.isFinite(definition.pdvBase) &&
             Number.isFinite(definition.pdrBase) &&
-            levels.length === 2 &&
-            levels.includes(1) &&
-            levels.includes(6) &&
-            definition.abilities.every((ability) => ability.id && ability.trigger),
-        levels,
+            Array.isArray(definition.roll),
+        roll: definition.roll ?? [],
     };
 }

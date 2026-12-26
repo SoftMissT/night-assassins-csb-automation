@@ -8,10 +8,7 @@ import { breathingPdrInfo, breathingPdvInfo, breathingResourceKeys } from './act
 import {
     PASSIVE_DAMAGE_KEY,
     pendingPassiveDamage,
-    recordBreathingPassiveEvent,
 } from './breathing-combat-passives.mjs';
-import { windCurrentBonuses } from './wind-current-passive.mjs';
-import { maximizeDamageDice } from './combat-passive-execution.mjs';
 import { resolveSheetAttribute } from './sheet-attributes.mjs';
 import { openDamageDialog } from './dialogs/damage-dialog.mjs';
 import {
@@ -21,7 +18,7 @@ import {
 } from './damage-preset-service.mjs';
 import { deleteDamagePreset, saveDamagePreset } from './dialogs/damage-preset-manager.mjs';
 import { itemDamageProfileFromProps } from './item-damage-profile.mjs';
-import { applyOniDamage, applySlayerDamageAuto } from './damage-relay.mjs';
+import { applyOniDamage, applySlayerDamageAuto, isDeclinedDamage } from './damage-relay.mjs';
 import {
     getDamageStatusEffects,
     getRollStatusEffects,
@@ -38,6 +35,7 @@ import { actorKind, isSlayerActor } from './actor-kind.mjs';
 import { classLevel, classRankAtLevel, selectedSlayerClassKey } from './slayer/class-contracts.mjs';
 import { mbDamageBonus } from './slayer/class-runtime.mjs';
 import { masterBattleBenefits, masterBattleCriticalPlan } from './slayer/master-battle-rules.mjs';
+import { markRuptureSpec } from './slayer/hunter-mark.mjs';
 import { pendingCompanionInterception } from './slayer/companion-oni-service.mjs';
 import { ruleVariant, vanillaRuleSelection } from './rules-profile.mjs';
 import {
@@ -52,11 +50,6 @@ import {
     weaponAmmoState,
     weaponProfilesForActor,
 } from './weapon-service.mjs';
-import {
-    applySpecialWeaponHitEffects,
-    clearSpecialWeaponPending,
-    specialWeaponPendingForAttack,
-} from './special-weapon-service.mjs';
 import { flameWeaponTier } from './flame-breathing-data.mjs';
 import { hasBreathingPassive } from './breathing-passive-rules.mjs';
 import {
@@ -94,10 +87,6 @@ import {
 } from './snow-breathing-service.mjs';
 import { resolveBreathingDefense } from './breathing-defense.mjs';
 import {
-    consumeCombatManeuverPending,
-    resolveCombatManeuverBonuses,
-} from './combat-maneuver-service.mjs';
-import {
     consumeWindPending,
     parseWindBreathingState,
     windStatePatch,
@@ -116,20 +105,23 @@ import { actorBuffSources } from './breathing-buffs.mjs';
 import { buildEntryFormula, isValidDamageFormula, resolveMessageMode } from './damage-formula.mjs';
 
 import { resolveActorLoose } from './actor-resolution.mjs';
-function markDamageFormula(props, entries) {
-    if (parseNumber(props.marca_ativa) !== 1) return '';
-    const dice = Math.max(0, Math.trunc(parseNumber(props.marca_dano_dados)));
-    const faces = Math.max(0, Math.trunc(parseNumber(props.marca_dano_faces)));
-    if (dice < 1 || faces < 2) return '';
-    const continuous = new Set(['sangramento', 'envenenamento']);
-    const directAttack = entries.some((entry) => {
-        const damageTypes = Array.isArray(entry.selTiposDano) ? entry.selTiposDano : [];
-        return (
-            entry.tipoAcao === 'ataque' &&
-            (damageTypes.length === 0 || damageTypes.some((type) => !continuous.has(type)))
-        );
+
+function maximizeDamageDice(formula, limit = Infinity) {
+    let remaining = limit;
+    // shortcut: canonical damage uses plain NdM; modified dice need native term splitting before support.
+    return String(formula).replace(/\b(\d*)d(\d+)([a-zA-Z][a-zA-Z0-9<>=!]*)?/g, (match, count, faces, modifiers) => {
+        if (remaining <= 0) return match;
+        if (modifiers) throw new Error('Maximização automática exige dados simples, como 2d8.');
+        const quantity = Number(count || 1);
+        const maximum = Math.min(quantity, remaining);
+        remaining -= maximum;
+        const rest = quantity - maximum;
+        return `(${maximum * Number(faces)}${rest ? ` + ${rest}d${faces}` : ''})`;
     });
-    return directAttack ? `${dice}d${faces}` : '';
+}
+
+function markDamageFormula(_props, _entries) {
+    return '';
 }
 
 export async function waitForDamageRolls3d(message) {
@@ -211,7 +203,7 @@ export function weaponProfileEntries(profile, attrValues, { attackIndex = null }
     return Array.from({ length: count }, (_unused, index) => entryFor(index));
 }
 
-const WEAPON_TEMPLATE_IDS = new Set(['NAWeaponTpl00001', 'NASpecialWeaponTpl00001']);
+const WEAPON_TEMPLATE_IDS = new Set(['NAWeaponTpl00001']);
 
 function isWeaponItem(item) {
     const props = item?.system?.props ?? {};
@@ -848,18 +840,6 @@ export async function rollDamage(options = {}) {
     // Respiração do Vento contrato pendingDamage (P0 dano fantasma corrigido)
     const windState = windStateWithManualScars(breathingActor ? props : {});
     const windDamage = windState.pendingDamage;
-    const passiveFormId = String(options.passiveFormId ?? windDamage?.source ?? '');
-    const windExecutionId = passiveExecutionId || actionId;
-    const windForm =
-        hasAttackDamage &&
-        passiveFormId.startsWith('vento_') &&
-        !options.passivePlan?.noContactEffects;
-    const windDice = windForm
-        ? windCurrentBonuses(props, {
-              executionId: windExecutionId,
-              formId: passiveFormId,
-          }).damageDice
-        : 0;
     let garrasApplied = false;
     if (windDamage?.garras && hasAttackDamage && specs.length > 0 && !garrasApplied) {
         // Garras do Vento Puro: transforma o PRIMEIRO spec (dano da arma):
@@ -898,21 +878,6 @@ export async function rollDamage(options = {}) {
             'Informe ao menos um dado, valor fixo ou atributo no dano.'
         );
 
-    if (windDice > 0) {
-        const result = await recordBreathingPassiveEvent(actor, {
-            type: 'consumeDamageBonus',
-            dice: windDice,
-            executionId: windExecutionId,
-            formId: passiveFormId,
-            isTechnique: true,
-        });
-        if (result.effects?.some((effect) => effect.damageDice === windDice))
-            specs.push({
-                label: 'Corrente do Vendaval',
-                types: ['cortante'],
-                formula: `${windDice}d6`,
-            });
-    }
     let rolls;
     try {
         rolls = await Promise.all(specs.map((spec) => Roll.create(spec.formula).evaluate()));
@@ -1008,6 +973,46 @@ export async function rollDamage(options = {}) {
         finalDamage += impact;
         damageBeforeCritical += impact;
     }
+    let markRuptureUsed = null;
+    const ruptureCombatKey = globalThis.game?.combat?.id ? String(globalThis.game.combat.id) : 'local';
+    if (
+        attackerKind === 'slayer' &&
+        parseNumber(props.marca_ativa) === 1 &&
+        hasAttackDamage &&
+        finalDamage > 0 &&
+        targets.some((target) => actorKind(target) === 'oni') &&
+        actor.getFlag?.(MODULE_ID, 'markRuptureCombat') !== ruptureCombatKey &&
+        breathingPdrInfo(props).pdrCurrent >= 4 &&
+        options.useMarkRupture !== false
+    ) {
+        const spec = markRuptureSpec(props);
+        const confirmRupture =
+            options.useMarkRupture === true
+                ? true
+                : typeof foundry?.applications?.api?.DialogV2?.confirm === 'function'
+                  ? await foundry.applications.api.DialogV2.confirm({
+                        window: { title: `${spec.label} (Marca v8.1)` },
+                        content: `<p>Gastar <strong>${spec.cost} PDR</strong> para acrescentar <strong>+${spec.dice}d${spec.faces}</strong> de dano comum após os multiplicadores de crítico?</p><p><em>Uso único por combate.</em></p>`,
+                        modal: true,
+                        rejectClose: false,
+                    })
+                  : false;
+        if (confirmRupture) {
+            const ruptureRoll = await new Roll(`${spec.dice}d${spec.faces}`).evaluate();
+            const ruptureTotal = Math.max(0, Math.trunc(Number(ruptureRoll.total) || 0));
+            const baseTypes = (components[0]?.types ?? []).filter(
+                (t) => !['ferida', 'solar', 'necrotico'].includes(t)
+            );
+            components.push({
+                label: `${spec.label} (${spec.dice}d${spec.faces})`,
+                types: baseTypes.length ? [baseTypes[0]] : ['cortante'],
+                subtotal: ruptureTotal,
+            });
+            finalDamage += ruptureTotal;
+            damageBeforeCritical += ruptureTotal;
+            markRuptureUsed = { cost: spec.cost, combatKey: ruptureCombatKey };
+        }
+    }
     if (options.passivePlan?.halfDamage) {
         const half = (value) =>
             options.passivePlan.roundHalfUp ? Math.ceil(value / 2) : Math.floor(value / 2);
@@ -1025,6 +1030,16 @@ export async function rollDamage(options = {}) {
     // Agrupar atualizações por Actor
     const updatesByActor = new Map();
 
+    if (markRuptureUsed) {
+        const existing = updatesByActor.get(actor.uuid) ?? { actor, changes: {} };
+        const pdrKeys = breathingResourceKeys(props);
+        if (pdrKeys.pdrSpent) {
+            existing.changes[`system.props.${pdrKeys.pdrSpent}`] =
+                parseNumber(props[pdrKeys.pdrSpent]) + markRuptureUsed.cost;
+        }
+        updatesByActor.set(actor.uuid, existing);
+        await actor.setFlag?.(MODULE_ID, 'markRuptureCombat', markRuptureUsed.combatKey);
+    }
     if (Object.keys(actionResult.patch ?? {}).length > 0) {
         updatesByActor.set(actor.uuid, { actor, changes: { ...actionResult.patch } });
     }
@@ -1079,7 +1094,7 @@ export async function rollDamage(options = {}) {
         !options.passivePlan?.noContactEffects &&
         windDamage &&
         hasAttackDamage &&
-        windDamage.formula !== ''
+        (windDamage.formula !== '' || Boolean(windDamage.garras))
     ) {
         const existing = updatesByActor.get(actor.uuid) ?? { actor, changes: {} };
         Object.assign(
@@ -1172,16 +1187,6 @@ export async function rollDamage(options = {}) {
                 companion?.oni ??
                 (interceptorActor?.documentName === 'Actor' ? interceptorActor : protectedActor);
             const intercepted = !companion && targetActor.uuid !== protectedActor.uuid;
-            const maneuverBonuses =
-                attackerKind === 'slayer'
-                    ? resolveCombatManeuverBonuses(actor, {
-                          targetUuid: targetActor.uuid,
-                          channel: 'dano',
-                      })
-                    : {
-                          damageBonus: 0,
-                          maxDamage: false,
-                      };
             const heatMap = targetActor.getFlag?.(MODULE_ID, FLAME_HEAT_FLAG) ?? {};
             const heatBefore = Number(heatMap?.[actor.id]?.heat) || 0;
             let rengokuBonus = 0;
@@ -1195,12 +1200,18 @@ export async function rollDamage(options = {}) {
                     : component.subtotal,
                 types: [...component.types],
             }));
-            if (maneuverBonuses.damageBonus) {
-                amount += maneuverBonuses.damageBonus;
+            const fogDamageBonus =
+                hasAttackDamage &&
+                Number(mistState.fog?.bonus) > 0 &&
+                (!mistState.fog.enemyUuid || mistState.fog.enemyUuid === targetActor.uuid)
+                    ? Number(mistState.fog.bonus)
+                    : 0;
+            if (fogDamageBonus > 0) {
+                amount += fogDamageBonus;
                 targetComponents.push({
-                    label: 'Manobra',
+                    label: 'Neblina',
                     types: [],
-                    subtotal: maneuverBonuses.damageBonus,
+                    subtotal: fogDamageBonus,
                 });
             }
             const targetMist = parseMistBreathingState(
@@ -1450,7 +1461,8 @@ export async function rollDamage(options = {}) {
             );
             const newSuppressionTurns = Math.max(
                 0,
-                Number(mistDamage?.suppressResistanceTurns) || 0
+                Number(mistDamage?.suppressResistanceTurns) || 0,
+                Number(breathingDamage?.suppressResistanceTurns) || 0
             );
             if (newSuppressionTurns > 0)
                 await targetActor.setFlag(MODULE_ID, 'mistResistanceSuppression', {
@@ -1658,13 +1670,6 @@ export async function rollDamage(options = {}) {
                         damageTypes,
                         components: targetComponents,
                         flame: flameContext,
-                    }).then(async (result) => {
-                        if (attackerKind === 'slayer')
-                            await consumeCombatManeuverPending(actor, {
-                                targetUuid: targetActor.uuid,
-                                part: 'damage',
-                            });
-                        return result;
                     });
                 // Oni completo, Oni Minion e NPC compartilham o mesmo relay de dano
                 // (chaves distintas resolvidas dentro do relay por tipo de ator).
@@ -1678,13 +1683,6 @@ export async function rollDamage(options = {}) {
                         components: targetComponents,
                         requireApproval: true,
                         flame: flameContext,
-                    }).then(async (result) => {
-                        if (attackerKind === 'slayer')
-                            await consumeCombatManeuverPending(actor, {
-                                targetUuid: targetActor.uuid,
-                                part: 'damage',
-                            });
-                        return result;
                     });
                 return Promise.reject(
                     new Error(
@@ -1697,8 +1695,12 @@ export async function rollDamage(options = {}) {
     const failedDamage = results
         .slice(pending.length)
         .filter((result) => result.status === 'rejected');
-    if (failedDamage.length > 0) {
-        const reason = failedDamage[0]?.reason?.message ?? 'Falha desconhecida no relay de dano.';
+    // Recusa do GM no pedido de dano não é falha: só informa a mesa.
+    for (const declined of failedDamage.filter((result) => isDeclinedDamage(result.reason)))
+        ui.notifications?.info?.(declined.reason.message);
+    const realFailures = failedDamage.filter((result) => !isDeclinedDamage(result.reason));
+    if (realFailures.length > 0) {
+        const reason = realFailures[0]?.reason?.message ?? 'Falha desconhecida no relay de dano.';
         ui.notifications?.error?.(`O dano não foi aplicado ao alvo: ${reason}`);
         console.error?.(`[${MODULE_ID}] Falha ao aplicar dano em alvo`, failedDamage[0].reason);
     }
@@ -1762,29 +1764,11 @@ export async function rollDamage(options = {}) {
     }
 
     // ─── Respiração do Vento pós-dano ─────────────────────────────────
-    let windDamageDealt = 0;
     for (const [index, request] of damageRequests.entries()) {
         const outcome = results[pending.length + index];
         const appliedDamage = Number(outcome?.value?.appliedDamage ?? 0);
         if (outcome?.status !== 'fulfilled' || outcome.value?.ok === false || !(appliedDamage > 0))
             continue;
-        if (request.hostile) {
-            const pdvLost = Number(outcome.value?.pdvLost) || 0;
-            if (windForm) windDamageDealt += pdvLost;
-            if (
-                passiveDamage.some((entry) => entry.requiem) &&
-                pdvLost > 0 &&
-                breathingPdvInfo(request.actor.system?.props).pdvCurrent <= 0
-            )
-                await recordBreathingPassiveEvent(actor, {
-                    type: 'damageDealt',
-                    targetUuid: request.actor.uuid,
-                    defeated: true,
-                    executionId: passiveExecutionId,
-                    requiem: true,
-                    amount: pdvLost,
-                });
-        }
         // 7º Estilo: inimigos atingidos neste turno testam VIT (uma vez por alvo/turno)
         if (windDamage?.ventania && hasAttackDamage) {
             windVentaniaTargets.add(request.actor);
@@ -1802,16 +1786,6 @@ export async function rollDamage(options = {}) {
                 windTufaoHealPending = true;
         }
     }
-    if (windDamageDealt > 0 && !options.deferWindDamageDealt)
-        await recordBreathingPassiveEvent(actor, {
-            type: 'damageDealt',
-            formId: passiveFormId,
-            executionId: windExecutionId,
-            isTechnique: true,
-            direct: true,
-            hostile: true,
-            amount: windDamageDealt,
-        });
     for (const targetActor of windVentaniaTargets) {
         const round = game.combat?.round ?? 0;
         const turn = game.combat?.turn ?? 0;
@@ -1961,6 +1935,7 @@ export async function rollDamage(options = {}) {
             index < pending.length
                 ? pending[index].actor.name
                 : (damageRequests[index - pending.length]?.actor?.name ?? 'alvo');
+        if (isDeclinedDamage(result.reason)) continue;
         console.warn?.(`[${MODULE_ID}] Falha ao atualizar ${targetName}`, result.reason);
         ui.notifications?.warn?.(`Não foi possível atualizar ${targetName}.`);
     }
@@ -2113,7 +2088,6 @@ export async function rollDamage(options = {}) {
         components,
         appliedTargets,
         damageRequests,
-        windDamageDealt,
     };
 }
 
@@ -2245,16 +2219,9 @@ export async function rollWeaponItem(options = {}) {
         item.system?.props ?? {},
         actor.system?.props ?? {}
     );
-    const specialWeaponItem =
-        String(item.system?.props?.arma_categoria ?? '').toLocaleLowerCase('pt-BR') === 'especial';
-    if (!selectedMode && availableModes.length > 1 && !specialWeaponItem) return;
+    if (!selectedMode && availableModes.length > 1) return;
 
     if (options.startWithHit === true && options.damageOnly !== true) {
-        const specialPending = specialWeaponPendingForAttack(actor, item);
-        if (specialPending) {
-            const { rollSpecialWeaponItem } = await import('./special-weapon-service.mjs');
-            return rollSpecialWeaponItem({ ...options, item, actor });
-        }
         const { rollHit } = await import('./hit-service.mjs');
         return rollHit({
             actor,
@@ -2271,25 +2238,7 @@ export async function rollWeaponItem(options = {}) {
         profiles = [profiles[options.weaponProfileIndex]];
     }
 
-    const specialPending = specialWeaponPendingForAttack(actor, item);
-    if (
-        specialPending &&
-        (Number(specialPending.damageBonus) !== 0 || specialPending.extraDamageDice)
-    ) {
-        profiles = profiles.map((profile) => ({
-            ...profile,
-            dano_fixo: (Number(profile.dano_fixo) || 0) + (Number(specialPending.damageBonus) || 0),
-            ...(specialPending.extraDamageDice
-                ? {
-                      dano_dados: profile.dano_dados
-                          ? `${profile.dano_dados} + ${specialPending.extraDamageDice}`
-                          : String(specialPending.extraDamageDice),
-                  }
-                : {}),
-        }));
-    }
-
-    const savedProfile = !specialWeaponItem ? itemDamageProfileFromProps(itemProps) : null;
+    const savedProfile = itemDamageProfileFromProps(itemProps);
     const result = await rollDamage({
         actor,
         nome: itemProps.arma_nome || item.name,
@@ -2309,9 +2258,7 @@ export async function rollWeaponItem(options = {}) {
         critical: options.critical === true,
         actionId: options.actionId,
         passiveExecutionId: options.passiveExecutionId,
-        passiveFormId: options.passiveFormId,
         attackTotal: options.attackTotal,
-        deferWindDamageDealt: options.deferWindDamageDealt,
         passivePlan: options.passivePlan,
         targets: options.targets,
         skipActionConsumption: options.skipActionConsumption === true,
@@ -2321,11 +2268,6 @@ export async function rollWeaponItem(options = {}) {
         oniTitanImpactEligible: options.oniTitanImpactEligible === true,
         ...(options.flamingUniverse ? { flamingUniverse: options.flamingUniverse } : {}),
     });
-
-    if (specialPending) {
-        await applySpecialWeaponHitEffects({ actor, item, pending: specialPending });
-        await clearSpecialWeaponPending(actor, specialPending);
-    }
     return result;
 }
 
@@ -2338,7 +2280,7 @@ export async function reloadWeaponItem(options = {}) {
         item.parent?.documentName === 'Actor' ? item.parent : await resolveActorLoose(options);
     if (!actor)
         return ui.notifications?.warn?.(
-            'A arma precisa estar vinculada a um Slayer para recarregar.'
+            'A arma precisa estar vinculada a um personagem para recarregar.'
         );
 
     const props = item.system?.props ?? {};
@@ -2351,7 +2293,11 @@ export async function reloadWeaponItem(options = {}) {
     );
     if (current >= capacity) return ui.notifications?.info?.('A arma já está com a munição cheia.');
 
-    const actionResult = await consumeSlayerActions(actor, ['unica'], { update: false });
+    if (!actor.isOwner && !game.user?.isGM)
+        return ui.notifications?.warn?.('Você não pode recarregar a arma deste personagem.');
+    const consumeActions = ['oni', 'oni_minion'].includes(actorKind(actor))
+        ? consumeOniActions : consumeSlayerActions;
+    const actionResult = await consumeActions(actor, ['unica'], { update: false });
     if (!actionResult.ok) return ui.notifications?.warn?.(actionResult.reason);
     const itemPatch = weaponAmmoPatch(props, capacity);
     try {

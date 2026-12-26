@@ -22,7 +22,7 @@ export const ATTR_COLORS = Object.freeze(
 
 export const SNAPSHOT_LEVELS = Object.freeze([1, 3, 7]);
 export const ATTRIBUTE_GAIN_LEVELS = Object.freeze([3, 7]);
-export const ONI_SNAPSHOT_LEVELS = Object.freeze([1, 3, 4, 6, 8, 11, 12, 13, 16]);
+export const ONI_SNAPSHOT_LEVELS = Object.freeze([1, 3, 4, 6, 8, 11]);
 export const ONI_PLUS_ONE_LEVELS = Object.freeze([3, 4, 6, 8, 11]);
 export const ONI_PLUS_TWO_LEVEL = 12;
 export const ONI_CORPO_DEMONIACO_LEVEL = 13;
@@ -44,15 +44,12 @@ export const PROP_KEYS = Object.freeze({
 export const ABILITY_OPTIONS = Object.freeze([
     { key: 'hab_escolhida_base', label: 'Escolha' },
     { key: 'hab_escolhida_sem', label: 'Sem Habilidade' },
-    { key: 'hab_escolhida_tato', label: 'Tato Sensitivo' },
-    { key: 'hab_escolhida_audicao', label: 'Audição Sobrenatural' },
+    { key: 'hab_escolhida_olfato', label: 'Olfato Aguçado' },
+    { key: 'hab_escolhida_tato', label: 'Tato Aguçado' },
+    { key: 'hab_escolhida_audicao', label: 'Audição Aguçada' },
     { key: 'hab_escolhida_visao', label: 'Visão Aguçada' },
-    { key: 'hab_escolhida_olfato', label: 'Olfato Sobrenatural' },
-    { key: 'hab_escolhida_metamorfose', label: 'Metamorfose Carnívora' },
-    { key: 'hab_escolhida_tsuyoi', label: 'Tsuyoi O Inabalável' },
-    { key: 'hab_escolhida_marechi', label: 'Marechi O Sangue Raro' },
-    { key: 'hab_escolhida_oketsu', label: 'Ōketsu O Sangue Real' },
-    { key: 'hab_escolhida_marca_destino', label: 'Marca do Destino' },
+    { key: 'hab_escolhida_transformacao', label: 'Transformação Demoníaca' },
+    { key: 'hab_escolhida_marechi', label: 'Marechi' },
 ]);
 
 export const TIPOS_ACAO = Object.freeze([
@@ -61,14 +58,14 @@ export const TIPOS_ACAO = Object.freeze([
         label: 'Ação de Movimento',
         scope: 'turn',
         damage: false,
-        desc: '1 por turno. Movimento máximo: 7m + DEX.',
+        desc: '1 por turno. Distância máxima: 7m + 1m por ponto de DEX. Terreno difícil com teste consome 2m.',
     },
     {
         key: 'ataque',
         label: 'Ação de Ataque',
         scope: 'turn',
         damage: true,
-        desc: '1 por turno. Ataque Padrão ou técnicas de ataque.',
+        desc: '1 por turno. Ataque Padrão ou técnicas que utilizem Ação de Ataque.',
     },
     {
         key: 'especial',
@@ -82,63 +79,35 @@ export const TIPOS_ACAO = Object.freeze([
         label: 'Ação Única',
         scope: 'round',
         damage: true,
-        desc: '1 por rodada. Nenhum efeito pode dar mais de uma.',
+        desc: '1 por rodada. NUNCA mais de uma por rodada; nenhum efeito quebra essa regra.',
     },
     {
         key: 'completa',
         label: 'Ação Completa',
         scope: 'composite',
         damage: true,
-        desc: 'Consome Movimento + Ataque.',
+        desc: '1 por turno. Consome Movimento + Ataque. Também usada para Desengajar (gratuito se DEX ≥ 2× DEX do inimigo).',
     },
     {
         key: 'reacao',
         label: 'Reação',
         scope: 'round',
         damage: true,
-        desc: '1 por rodada. Reage a ataques como alvo.',
+        desc: '1 por rodada. Reage a efeitos ou ataques como alvo; exige técnica de reação.',
     },
     {
         key: 'defesa',
         label: 'Defesa',
         scope: 'free',
         damage: false,
-        desc: 'Ilimitada quando o personagem é alvo.',
+        desc: 'Ilimitada. Esquiva ou Bloqueio ao ser alvo; Reações também contam como defesa.',
     },
     {
         key: 'livre',
         label: 'Ação Livre',
         scope: 'free',
         damage: false,
-        desc: 'Limitada pelo Mestre. Sem efeito mecânico.',
-    },
-    {
-        key: 'epica',
-        label: 'Ação Épica',
-        scope: 'special',
-        damage: true,
-        desc: 'Tudo ou Nada. Exige autorização e resolução própria do Mestre.',
-    },
-    {
-        key: 'lendaria',
-        label: 'Ação Lendária',
-        scope: 'gm-round',
-        damage: true,
-        desc: '1 por rodada. Exclusiva de chefes Oni e controlada pelo Mestre.',
-    },
-    {
-        key: 'covil',
-        label: 'Ação de Covil',
-        scope: 'gm-round',
-        damage: true,
-        desc: 'Evento ambiental na contagem 20 da iniciativa.',
-    },
-    {
-        key: 'vilao',
-        label: 'Ação de Vilão',
-        scope: 'gm-phase',
-        damage: false,
-        desc: 'Evento de mudança de fase do chefe; limpa status negativos e libera capacidades.',
+        desc: 'Limitada pelo Mestre. Falas e movimentos sem efeito mecânico de jogo.',
     },
 ]);
 

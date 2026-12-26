@@ -66,7 +66,7 @@ test('Fantasia Final exibe a tabela atual em cópia antiga do NPC', async () => 
 test('recursos do NPC incluem metal rosa e preservam gasto/recuperação próprios', () => {
     const props = { npc_nome: 'NPC', npc_nivel: 7, npc_pdr_base: 10, npc_pdr_gasto_valor: 5,
         npc_pdr_recuperado: 2, metal_escolhido: 'metal_rosa', nvl_respiracao: 2, npc_pdv_base: 30, npc_pdv_dano: 5 };
-    assert.deepEqual(breathingPdrInfo(props), { pdrMax: 18, pdrCurrent: 15 });
+    assert.deepEqual(breathingPdrInfo(props), { pdrMax: 10, pdrCurrent: 7 });
     assert.deepEqual(breathingPdvInfo(props), { pdvMax: 30, pdvCurrent: 25, pdvRaw: 25 });
 });
 

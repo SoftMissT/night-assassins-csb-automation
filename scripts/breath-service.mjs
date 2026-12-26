@@ -30,7 +30,7 @@ import { isValidDamageFormula, resolveAttributeRefs } from './damage-formula.mjs
 import { openDamagePresetManager } from './dialogs/damage-preset-manager.mjs';
 import { parseLevel, parseNumber } from './parsing.mjs';
 import { breathingPdrInfo, breathingPdvInfo, breathingResourceKeys } from './actor-resources.mjs';
-import { combatPassiveBonuses, passiveExecutionId, recordBreathingPassiveEvent } from './breathing-combat-passives.mjs';
+import { passiveExecutionId, recordBreathingPassiveEvent } from './breathing-combat-passives.mjs';
 import { chosenBreathing } from './breathing-choice.mjs';
 import { getDamageStatusEffects } from './status-effects.mjs';
 import { consumeOniActions, consumeSlayerActions } from './action-service.mjs';
@@ -108,7 +108,6 @@ import {
 import { canonicalBreathing, isMigrated, resolveForm } from './breathing-contract.mjs';
 import { activeCombatBuffs, BUFFS_FLAG } from './breathing-buffs.mjs';
 import { runCanonicalBreathingForm } from './breathing-pipeline.mjs';
-import { bladeSoulBreathingPdrDiscount } from './blade-soul-core.mjs';
 import { secondaryBreathingForActor, secondaryBreathingUse } from './slayer/dual-breathing-service.mjs';
 import { canManageDualBreathingPosture, openDualBreathingComposite, openDualBreathingPosture, planPostureTechniqueUse } from './slayer/dual-breathing-posture.mjs';
 import { ruleVariant } from './rules-profile.mjs';
@@ -174,7 +173,7 @@ function getFormData(item) {
         chamas_03: homebrew
             ? 'Aquece a arma em 9. Contra o inimigo acertado, aplica 6 Brasas adicionais e soma dano de Fogo ao dano da arma. O Acerto bem-sucedido é crítico.'
             : 'Aquece a arma em 3. Contra o inimigo acertado, aplica 2 pontos adicionais de Esquentar. O Acerto bem-sucedido é crítico.',
-        chamas_07: 'Prepara o próximo Ataque Padrão do turno. A arma ganha 6 pontos de Esquentar. No acerto, o alvo recebe 2 pontos adicionais e faz um teste de VIT para evitar Derrubado.',
+        chamas_07: 'Prepara o próximo Ataque Padrão do turno. Ao ativar, recebe 5 Pontos de Fogo Fátuo na arma. Caso acerte, o inimigo recebe 7 Pontos de Brasas Ardentes (incluindo o ponto normal da passiva Esquentar) e realiza um teste de VIT (CD 8 + FOR + metade do Nível de Personagem, arredondada para baixo) para evitar Derrubado.',
         chamas_08: homebrew
             ? 'Aquece a arma em 8. Por 3 turnos, sofre 5 de dano por turno e soma 2d8 de Concussão no nível 3 ou 4d8 no nível 4 aos golpes ofensivos.'
             : 'Por 3 turnos, sofre 5 de dano por turno e soma 5 de Fogo no nível 3 ou 8 no nível 4 aos golpes ofensivos. No livro base não esquenta a arma.',
@@ -1198,11 +1197,6 @@ export async function applyBreathingStatus(targetActor, key, effect, { source, e
     const summaryKey = `status_${statusKind}_resumo`;
     const exhaustionKey = `status_${statusKind}_exaustao`;
     const props = targetActor.system?.props ?? {};
-    const metal = combatPassiveBonuses(props).metal;
-    if (effect?.physical !== false && metal.physicalImmunities.includes(key)) return false;
-    const fox = source && combatPassiveBonuses(source.system?.props ?? {}).fox;
-    if (key === 'desorientado' && fox?.desorientedTurns && effect?.remainingTurns === undefined)
-        effect = { ...effect, remainingTurns: fox.desorientedTurns };
     const storedStatus = targetActor.toObject?.()?.system?.props?.[dataKey];
     const state = parseStatusState(storedStatus ?? props[dataKey]);
     if (!state.active.includes(key)) state.active.push(key);
@@ -1682,7 +1676,7 @@ function buildCanonicalRuntime(actor, props, secondary, recheckSecondary, getPos
         },
         getPdrSurcharge: () =>
             getDamageStatusEffects(actor.system?.props ?? props).pdrSurcharge ?? 0,
-        getPdrDiscount: () => bladeSoulBreathingPdrDiscount(actor),
+        getPdrDiscount: () => 0,
         postUsage: ({ actor: user, form, level, custo, pdv, dados, displayName }) => {
             const estilo = form.estilo ? `[${form.estilo}º Estilo] ` : '';
             const texto = dados?.texto
@@ -2000,11 +1994,6 @@ async function executeBreathForm(actor, item, form, secondary, getUse, handlesPo
             `Fadiga Espiritual: +${statusEffects.pdrSurcharge} PDR (custo total: ${custoFinal}).`
         );
     }
-    const bladeSoulDiscount = custoFinal > 0 ? bladeSoulBreathingPdrDiscount(actor) : 0;
-    if (bladeSoulDiscount > 0) {
-        custoFinal = Math.max(0, custoFinal - bladeSoulDiscount);
-    }
-
     if (custoFinal > pdrAvailable) {
         ui.notifications?.warn?.(
             `PDR insuficiente! Disponível: ${pdrAvailable}, necessário: ${custoFinal}.`
@@ -2018,6 +2007,8 @@ async function executeBreathForm(actor, item, form, secondary, getUse, handlesPo
     const postureUse = getPostureUse?.(tiposManobra, custoFinal, secondaryPayment?.cost.pdv);
     if (postureUse && !postureUse.ok) return ui.notifications?.warn?.(postureUse.reason);
     const tipoManobra = tiposManobra[0] ?? null;
+    const waterNeedsAttackResolution =
+        isWaterForm && form.id !== 'agua_05' && Boolean(plan.state?.pendingDamage?.formula);
     const flameNeedsAttackResolution =
         isFlameForm && form.id !== 'chamas_07' && Boolean(plan.state?.nextHit || plan.state?.pendingDamage);
     const mistNeedsAttackResolution =
@@ -2026,9 +2017,11 @@ async function executeBreathForm(actor, item, form, secondary, getUse, handlesPo
         && plan.action === 'ataque';
     const snowNeedsAttackResolution =
         isSnowForm && ['neve_01', 'neve_02', 'neve_05'].includes(form.id);
-    const windNeedsAttackResolution = isWindForm && form.id === 'vento_06';
-    const needsAttackResolution = flameNeedsAttackResolution || mistNeedsAttackResolution ||
-        metalNeedsAttackResolution || snowNeedsAttackResolution || windNeedsAttackResolution;
+    const windNeedsAttackResolution =
+        isWindForm && Boolean(plan.state?.pendingDamage?.formula || plan.state?.pendingDamage?.garras);
+    const needsAttackResolution = waterNeedsAttackResolution || flameNeedsAttackResolution ||
+        mistNeedsAttackResolution || metalNeedsAttackResolution || snowNeedsAttackResolution ||
+        windNeedsAttackResolution;
     const patch = { ...plan.patch };
     // Pagar PDV só após o Acerto evita iniciar Vida e Morte ao cancelar o diálogo.
     if (!needsAttackResolution) Object.assign(patch, secondaryPayment?.patch, postureUse?.patch);
@@ -2049,6 +2042,28 @@ async function executeBreathForm(actor, item, form, secondary, getUse, handlesPo
     const actionResult = { ok: true };
 
     if (tiposManobra.length) {
+        if (isWindForm && form.id === 'vento_10' && plan.testDc > 0) {
+            const specialAction = await consumeSlayerActions(actor, ['especial'], { update: false });
+            if (!specialAction.ok) return ui.notifications?.warn?.(specialAction.reason);
+            const dexVal = resolveSheetAttribute(actor, 'dex') ?? 0;
+            const dexTest = await Roll.create(`1d20 + ${dexVal}`).evaluate();
+            const passed = Number(dexTest.total) >= plan.testDc;
+            await dexTest.toMessage({
+                speaker: ChatMessage.getSpeaker({ actor }),
+                flavor: `<strong>Tufão Idaten</strong> · Ação Especial · Teste de DEX (CD ${plan.testDc}) → ${passed ? '✅ Sucesso!' : '❌ Falha!'}`,
+            });
+            if (!passed) {
+                if (specialAction.patch && Object.keys(specialAction.patch).length > 0) {
+                    await actor.update(specialAction.patch, { naCsbAutomation: true, naBreathing: true });
+                }
+                return ui.notifications?.warn?.(
+                    `Tufão Idaten falhou no teste de DEX (${dexTest.total} < CD ${plan.testDc}).`
+                );
+            }
+            if (specialAction.patch && Object.keys(specialAction.patch).length > 0) {
+                Object.assign(patch, specialAction.patch);
+            }
+        }
         if (isMetalForm && form.id === 'metal_06' && plan.action === 'especial') {
             const standardAttack = await consumeSlayerActions(actor, ['ataque'], { update: false });
             if (!standardAttack.ok) return ui.notifications?.warn?.(standardAttack.reason);
@@ -2193,7 +2208,9 @@ async function executeBreathForm(actor, item, form, secondary, getUse, handlesPo
             skipActionConsumption: true,
             requiredWeaponId: isFlameForm ? plan.state?.synchronizedWeapon?.id : '',
             ...(form.id === 'chamas_03' ? { forceRollCount: 1, forceActionType: 'ataque' } : {}),
-            ...(windNeedsAttackResolution ? { forceRollCount: plan.state.nextHit.count, forceActionType: 'ataque' } : {}),
+            ...(windNeedsAttackResolution && plan.state?.nextHit?.count
+                ? { forceRollCount: plan.state.nextHit.count, forceActionType: 'ataque' }
+                : {}),
             ...(choices.hammerTarget ? { targets: new Set([choices.hammerTarget]), forceRollCount: 1, forceActionType: 'ataque' } : {}),
         });
         const finalPayment = hitResult?.attempts?.length ? recheckSecondary?.() : null;
@@ -2429,6 +2446,11 @@ export function registerBreathingEngine() {
             );
             void actor.update(tick.patch, { naCsbAutomation: true, naBreathing: true });
         }
+        if (actor.system.props.resp_vento_estado)
+            void actor.update(tickWindBreathing(actor.system.props.resp_vento_estado).patch, {
+                naCsbAutomation: true,
+                naBreathing: true,
+            });
         if (actor.system.props.resp_chamas_estado) {
             const turnKey = `${combat.uuid ?? combat.id}:${combat.round}:${combat.turn}`;
             const pendingKey = `${actor.uuid ?? actor.id}:${turnKey}`;

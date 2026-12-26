@@ -9,48 +9,32 @@ import {
     resolveSlayerDerivedBonuses,
 } from '../scripts/derived-bonus-service.mjs';
 
-describe('derived-bonus-service', () => {
-    it('resolve Tato por nível sem depender de hidden attributes', () => {
-        const n1 = resolveSlayerDerivedBonuses({
-            hab_escolhida: 'hab_escolhida_tato',
-            nvl_pj: 'nvl_1',
-        });
-        const n6 = resolveSlayerDerivedBonuses({
-            hab_escolhida: 'hab_escolhida_tato',
-            nvl_pj: 'nvl_6',
-        });
-        assert.equal(n1.channels.bloqueio.total, 2);
-        assert.equal(n1.channels.esquiva.total, 1);
-        assert.equal(n6.channels.bloqueio.total, 3);
-        assert.equal(n6.channels.esquiva.total, 2);
+describe('derived-bonus-service (Vanilla estrito)', () => {
+    it('resolve Habilidade e Metal Vanilla com contexto explícito', () => {
+        const tato = resolveSlayerDerivedBonuses(
+            { na_vanilla_ability: 'hab_escolhida_tato', nvl_pj: 'nvl_6' },
+            { surpriseDefense: true, channel: 'esquiva' }
+        );
+        assert.equal(tato.channels.esquiva.total, 1);
+
+        const preto = resolveSlayerDerivedBonuses(
+            { na_vanilla_metal: 'metal_preto', na_vanilla_origin: 'origem_descendente' },
+            { defenseAgainstAttack: true }
+        );
+        assert.equal(preto.channels.bloqueio.total, 1);
+        assert.equal(preto.channels.pdrMaximo.total, 1);
     });
 
-    it('separa dano fixo vermelho de envenenamento roxo', () => {
+    it('ignora chaves legadas homebrew de metal e habilidade', () => {
         const red = resolveSlayerDerivedBonuses({ metal_escolhido: 'metal_vermelha' });
         const purple = resolveSlayerDerivedBonuses({ metal_escolhido: 'metal_roxa' });
-        assert.equal(red.channels.danoFixo.total, 2);
-        assert.equal(red.typedDamage.length, 0);
-        assert.deepEqual(purple.typedDamage[0], {
-            channel: 'danoTipado',
-            value: 3,
-            label: 'Metal Roxo',
-            origin: 'Metal',
-            types: ['envenenamento'],
-        });
-    });
-
-    it('corrige Preto para Bloqueio e Azul para Bloqueio e Esquiva', () => {
-        const black = resolveSlayerDerivedBonuses({ metal_escolhido: 'metal_preta' });
-        const blue = resolveSlayerDerivedBonuses({ metal_escolhido: 'metal_azul' });
-        assert.equal(black.channels.bloqueio.total, 4);
-        assert.equal(black.channels.esquiva.total, 0);
-        assert.equal(blue.channels.bloqueio.total, 3);
-        assert.equal(blue.channels.esquiva.total, 3);
+        assert.equal(red.channels.danoFixo.total, 0);
+        assert.equal(purple.typedDamage.length, 0);
     });
 
     it('anexa contribuição temporária sem persistir total', () => {
         const result = resolveSlayerDerivedBonuses(
-            { hab_acerto_bonus: 1 },
+            { bonus_acerto_slayer: 1 },
             {
                 runtimeSources: [
                     { channel: 'acerto', value: 2, label: 'Forma', origin: 'Respiração' },
@@ -63,8 +47,8 @@ describe('derived-bonus-service', () => {
 
     it('mapeia testes e gera resumo compacto', () => {
         const result = resolveSlayerDerivedBonuses({
-            hab_acerto_bonus: 1,
-            metal_bloqueio_bonus: 4,
+            bonus_acerto_slayer: 1,
+            bonus_bloqueio_slayer: 4,
         });
         assert.equal(derivedChannelForTest('Percepção Auditiva'), 'percepcaoAuditiva');
         assert.equal(derivedChannelForTest('Esquiva'), 'esquiva');

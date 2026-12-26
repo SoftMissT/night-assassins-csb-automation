@@ -15,7 +15,6 @@ const internalCatalogPath = path.join(root, 'catalogs', 'breathing-items.json');
 const templatePath = path.join(root, 'src', 'templates', 'items', 'breathing-form-template.json');
 export const BREATHING_CATALOG = Object.freeze([
     'Água',
-    'Ameixeira',
     'Amor',
     'Aranha',
     'Areia',
@@ -26,19 +25,16 @@ export const BREATHING_CATALOG = Object.freeze([
     'Cristal',
     'Dragão',
     'Eclipse',
-    'Estrelas',
     'Flores',
     'Grama',
     'Insetos',
     'Lobo',
     'Lua',
     'Luz',
-    'Macaco',
     'Madeira',
     'Magma',
     'Metal',
     'Neve',
-    'Nevasca',
     'Névoa',
     'Pedra',
     'Raposa',
@@ -48,20 +44,15 @@ export const BREATHING_CATALOG = Object.freeze([
     'Som',
     'Sombras',
     'Sonhos',
-    'Tartaruga',
     'Tempo',
     'Tigre',
-    'Tinta',
-    'Tormenta',
     'Trovão',
-    'Tubarão',
     'Vagalume',
     'Veneno',
     'Vento',
 ]);
 export const BREATHING_FOLDER_NAMES = Object.freeze([
     'Respiração da Água',
-    'Respiração da Ameixeira',
     'Respiração do Amor',
     'Respiração da Aranha',
     'Respiração da Areia',
@@ -72,19 +63,16 @@ export const BREATHING_FOLDER_NAMES = Object.freeze([
     'Respiração do Cristal',
     'Respiração do Dragão',
     'Respiração do Eclipse',
-    'Respiração das Estrelas',
     'Respiração das Flores',
     'Respiração da Grama',
     'Respiração dos Insetos',
     'Respiração do Lobo',
     'Respiração da Lua',
     'Respiração da Luz',
-    'Respiração do Macaco',
     'Respiração da Madeira',
     'Respiração do Magma',
     'Respiração do Metal',
     'Respiração da Neve',
-    'Respiração da Nevasca',
     'Respiração da Névoa',
     'Respiração da Pedra',
     'Respiração da Raposa',
@@ -94,13 +82,9 @@ export const BREATHING_FOLDER_NAMES = Object.freeze([
     'Respiração do Som',
     'Respiração das Sombras',
     'Respiração dos Sonhos',
-    'Respiração da Tartaruga',
     'Respiração do Tempo',
     'Respiração do Tigre',
-    'Respiração da Tinta',
-    'Respiração da Tormenta',
     'Respiração do Trovão',
-    'Respiração do Tubarão',
     'Respiração do Vagalume',
     'Respiração do Veneno',
     'Respiração do Vento',
@@ -164,7 +148,7 @@ for (const document of catalog.documents) {
     document.name = String(document.name ?? '').replace(/\s+[—–]\s+/gu, ': ');
     const icon = breathingIconPath(document.system?.props?.respiracao_nome);
     if (icon) document.img = icon;
-    const flame = flameFormById(document.system?.props?.forma_id);
+    const flame = flameFormById(document.system?.props?.forma_id, 'vanilla');
     const stone = stoneFormById(document.system?.props?.forma_id);
     const mist = mistFormById(document.system?.props?.forma_id);
     const metal = metalFormById(document.system?.props?.forma_id);

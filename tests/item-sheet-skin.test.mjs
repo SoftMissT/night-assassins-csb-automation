@@ -7,9 +7,8 @@ import { BREATHING_ACCENTS, itemSheetClasses, itemSheetKind, tagItemSheet } from
 const item = (props = {}, extra = {}) => ({ type: 'equippableItem', system: { props, ...extra } });
 
 describe('pele das fichas de item', () => {
-    it('reconhece os 4 tipos pelos dados, não só pelo id do template (o CSB remapeia no mundo)', () => {
+    it('reconhece os 3 tipos oficiais pelos dados, não só pelo id do template (o CSB remapeia no mundo)', () => {
         assert.equal(itemSheetKind(item({ arma_nome: 'Katana', arma_dano_fixo: 5 })), 'arma');
-        assert.equal(itemSheetKind(item({ arma_nome: 'Rebellion', arma_categoria: 'especial' })), 'especial');
         assert.equal(
             itemSheetKind(item({ inventario_categoria: 'respiracao', respiracao_nome: 'Chamas', forma_id: 'chamas_01' })),
             'forma'
@@ -21,7 +20,6 @@ describe('pele das fichas de item', () => {
     it('reconhece os próprios templates pelo id estático', () => {
         const tpl = (_id) => ({ id: _id, type: '_equippableItemTemplate', system: { props: {} } });
         assert.equal(itemSheetKind(tpl('NAWeaponTpl00001')), 'arma');
-        assert.equal(itemSheetKind(tpl('NASpecialWeaponTpl00001')), 'especial');
         assert.equal(itemSheetKind(tpl('NABreathTpl00001')), 'forma');
         assert.equal(itemSheetKind(tpl('NAKekkijutsuTpl001')), 'kekki');
     });
@@ -65,11 +63,11 @@ describe('pele das fichas de item', () => {
         }
     });
 
-    it('cada cor de Respiração existe no CSS, e o CSS cobre os 4 tipos', async () => {
+    it('cada cor de Respiração existe no CSS, e o CSS cobre os 3 tipos oficiais', async () => {
         const css = await readFile(new URL('../styles/na-csb-automation.css', import.meta.url), 'utf8');
         for (const slug of Object.keys(BREATHING_ACCENTS))
             assert.match(css, new RegExp(`\\.na-item--resp-${slug}\\s*\\{[^}]*--na-item-accent`), slug);
-        for (const kind of ['arma', 'especial', 'forma', 'kekki'])
+        for (const kind of ['arma', 'forma', 'kekki'])
             assert.match(css, new RegExp(`\\.na-item--${kind}\\b`), kind);
     });
 

@@ -1,25 +1,19 @@
-import kekkijutsuCatalog from '../../catalogs/oni-kekkijutsus.json' with { type: 'json' };
-
-const TECHNIQUES_BY_ID = new Map(kekkijutsuCatalog.techniques.map((t) => [t.id, Object.freeze(t)]));
-const VALID_ACTIONS = new Set(kekkijutsuCatalog.actionTypes);
-const UNLOCK_LEVELS = Object.freeze(new Set(kekkijutsuCatalog.unlockLevels));
+// 2026-12-24: limpeza homebrew — o catálogo de 12 técnicas prontas saiu;
+// o motor oficial opera exclusivamente sobre as propriedades do próprio Item.
+const VALID_ACTIONS = Object.freeze(
+    new Set(['ataque', 'especial', 'movimento', 'reacao', 'completa', 'unica'])
+);
 
 function integer(value, fallback = 0) {
     const number = Number(value);
     return Number.isFinite(number) ? Math.trunc(number) : fallback;
 }
 
-export const KEKKIJUTSU_IDS = Object.freeze([...TECHNIQUES_BY_ID.keys()]);
+export const KEKKIJUTSU_IDS = Object.freeze([]);
 export const KEKKIJUTSU_ACTION_TYPES = Object.freeze([...VALID_ACTIONS]);
 
-export function getKekkijutsu(id) {
-    return (
-        TECHNIQUES_BY_ID.get(
-            String(id ?? '')
-                .trim()
-                .toLocaleLowerCase('pt-BR')
-        ) ?? null
-    );
+export function getKekkijutsu(_id) {
+    return null;
 }
 
 export function isKekkijutsuItem(item) {

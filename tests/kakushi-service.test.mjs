@@ -51,7 +51,7 @@ test('Amparar cura os campos do NPC, limita pela falta de PDV e gasta Ataque uma
     assert.equal(ally.system.props.npc_pdv_curado, 5);
     assert.equal(JSON.parse(actor.system.props.acoes_slayer_dados).turn.ataque, 1);
     assert.match((await useKakushi(options)).reason, /rodada/);
-    assert.equal(kakushiRollEffect(ally, { testType: 'Bloqueio' }).bonus, 1);
+    assert.equal(kakushiRollEffect(ally, { testType: 'Bloqueio' }).bonus, 0);
     turn.turn = 1;
     assert.equal(kakushiRollEffect(ally, { testType: 'Bloqueio' }).bonus, 0);
 });

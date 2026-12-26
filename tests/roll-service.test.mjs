@@ -104,7 +104,7 @@ describe('roll-service', () => {
             cdVal: 0,
         };
         const actor = makeActor({
-            props: { for_display: '4', hab_bloqueio_bonus: 3, metal_bloqueio_bonus: 4 },
+            props: { for_display: '4', bonus_bloqueio_slayer: 7 },
         });
         await rollTest({ actor, test: 'Bloqueio', attr: 'FOR' });
         assert.match(_formula, /^1d20 \+ 4 \+ 7$/);
@@ -301,13 +301,12 @@ describe('roll-service: bônus visíveis antes e depois da rolagem', () => {
             return null;
         };
         const actor = makeActor({
-            props: { for_display: '4', hab_bloqueio_bonus: 3, metal_bloqueio_bonus: 4 },
+            props: { for_display: '4', bonus_bloqueio_slayer: 7 },
         });
         await rollTest({ actor, test: 'Bloqueio', attr: 'FOR' });
         foundry.applications.api.DialogV2.wait = async () => _dialogReturn;
         assert.match(content, /Bônus automáticos/u);
-        assert.match(content, /\+3/u);
-        assert.match(content, /\+4/u);
+        assert.match(content, /\+7/u);
         assert.match(content, /1d20 \+ 4 \+ 7/u);
     });
 
@@ -333,7 +332,7 @@ describe('roll-service: bônus visíveis antes e depois da rolagem', () => {
             dice: [{ results: [{ result: 9, active: true }] }],
         };
         const actor = makeActor({
-            props: { for_display: '4', dex_display: '2', hab_bloqueio_bonus: 3 },
+            props: { for_display: '4', dex_display: '2', bonus_bloqueio_slayer: 3 },
         });
         await rollTest({ actor, test: 'Bloqueio', attr: 'FOR' });
         assert.match(flavor, /\+ DEX = 2/u);

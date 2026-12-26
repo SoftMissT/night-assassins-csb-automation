@@ -12,7 +12,7 @@
             "events": ["selection-final:complete", "nichirin:receive"]
         },
         "3": {
-            "rank": "Mizuone",
+            "rank": "Mizunoe",
             "breathingLevel": 1,
             "events": ["attributes:gain-one"]
         },

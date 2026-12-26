@@ -2,12 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     getOniOrigin,
-    isFallenSlayerOrigin,
     originAttributeBonus,
     originInitialPdv,
     originInitialPdk,
-    fallenSlayerPdv,
-    fallenSlayerPdk,
     ONI_ORIGIN_IDS,
 } from '../scripts/oni/origin-resolver.mjs';
 import {
@@ -19,15 +16,22 @@ import {
     resolveOniDisplay,
     parsePersistedChoices,
 } from '../scripts/oni/attribute-resolver.mjs';
+import originsCatalog from '../catalogs/oni-origins.json' with { type: 'json' };
 
 describe('oni-origins catalogo', () => {
-    it('tem 21 origens', () => {
-        assert.equal(ONI_ORIGIN_IDS.length, 21);
-    });
-
-    it('Oni Comum tem PDV 18+VIT e PDK 8+(FDV×3)', () => {
-        assert.equal(originInitialPdv('oni_comum', 4), 22);
-        assert.equal(originInitialPdk('oni_comum', 2), 8 + 2 * 3);
+    it('tem as 6 origens oficiais do livro (p.16)', () => {
+        assert.deepEqual(
+            [...ONI_ORIGIN_IDS].sort(),
+            [
+                'adepto_das_trevas',
+                'exterior_corrompido',
+                'genio_do_mal',
+                'passado_triste',
+                'personalidade_maligna',
+                'rastreador_de_sangue',
+            ]
+        );
+        assert.equal(originsCatalog.origins.length, 6);
     });
 
     it('Passado Triste tem PDV 22+VIT e PDK legacy 2+FDV+(FDV×3)', () => {
@@ -35,53 +39,30 @@ describe('oni-origins catalogo', () => {
         assert.equal(originInitialPdk('passado_triste', 2), 2 + 2 + 2 * 3);
     });
 
-    it('Chama Negra tem PDV 32+VIT e PDK 20+(FDV×3)', () => {
-        assert.equal(originInitialPdv('chama_negra', 5), 37);
-        assert.equal(originInitialPdk('chama_negra', 3), 20 + 3 * 3);
+    it('Exterminador Corrompido usa o oficial do livro: 18+VIT e 3+FDV, sem fallen_slayer', () => {
+        const catalog = originsCatalog.origins.find((o) => o.id === 'exterior_corrompido');
+        assert.equal(catalog.pdvBase, 18);
+        assert.equal(catalog.pdvFormula, '18 + VIT');
+        assert.equal(catalog.pdkBase, 3);
+        assert.equal(catalog.pdkFormula, '3 + FDV');
+        assert.equal('special' in catalog, false);
+        assert.deepEqual(catalog.attributeBonus, { vit: 1 });
+        assert.equal(originInitialPdv('exterior_corrompido', 5), 23);
     });
 
-    it('Eco Eterno tem bonus +1 SAB +2 FDV', () => {
-        const bonus = originAttributeBonus('eco_eterno');
-        assert.equal(bonus.sab, 1);
-        assert.equal(bonus.fdv, 2);
-        assert.equal(bonus.vit, undefined);
-    });
-
-    it('Raiz Podre tem bonus +2 VIT', () => {
-        const bonus = originAttributeBonus('raiz_podre');
-        assert.equal(bonus.vit, 2);
-    });
-
-    it('Exterminador Corrompido e caso especial fallen_slayer', () => {
-        assert.equal(isFallenSlayerOrigin('exterior_corrompido'), true);
-        assert.equal(originInitialPdv('exterior_corrompido', 5), null);
-        assert.equal(originInitialPdk('exterior_corrompido', 5), null);
-        assert.equal(fallenSlayerPdv(5, 3), 30 + 5 * 3 + 10 * 3);
-        assert.equal(fallenSlayerPdk(12, 3, 4), 12 + 3 * 2 + 4 * 3);
-    });
-
-    it('Espirito Ceifador tem PDV 20+VIT e PDK 18+(FDV×3)', () => {
-        assert.equal(originInitialPdv('espirito_ceifador', 4), 24);
-        assert.equal(originInitialPdk('espirito_ceifador', 2), 18 + 2 * 3);
-    });
-
-    it('Vampiro de Linhagem tem PDV 19+VIT e PDK 20+(FDV×3)', () => {
-        assert.equal(originInitialPdv('vampiro_de_linhagem', 4), 23);
-        assert.equal(originInitialPdk('vampiro_de_linhagem', 2), 20 + 2 * 3);
-    });
-
-    it('Monarca Demoníaco tem PDV 22+VIT e PDK 20+(FDV×3)', () => {
-        assert.equal(originInitialPdv('monarca_demoniaco', 4), 26);
-        assert.equal(originInitialPdk('monarca_demoniaco', 2), 20 + 2 * 3);
-    });
-
-    it('Demonio de Linhagem Infernal tem PDV 21+VIT e PDK 20+(FDV×3)', () => {
-        assert.equal(originInitialPdv('demonio_de_linhagem_infernal', 4), 25);
-        assert.equal(originInitialPdk('demonio_de_linhagem_infernal', 2), 20 + 2 * 3);
+    it('cada origem oficial tem atributos e fórmulas numéricas válidas', () => {
+        for (const origin of originsCatalog.origins) {
+            assert.ok(Number.isFinite(origin.pdvBase), origin.id);
+            assert.ok(Number.isFinite(origin.pdkBase), origin.id);
+            assert.match(origin.pdvFormula, /\+ VIT/u);
+            assert.match(origin.pdkFormula, /\+ FDV/u);
+            assert.ok(origin.attributeBonus && typeof origin.attributeBonus === 'object');
+        }
     });
 
     it('origem inexistente retorna null/0', () => {
         assert.equal(getOniOrigin('inexistente'), null);
+        assert.equal(getOniOrigin('oni_comum'), null, 'Oni Comum era homebrew e saiu');
         assert.equal(originInitialPdv('inexistente', 5), 0);
         assert.equal(originInitialPdk('inexistente', 5), 0);
         assert.deepEqual(originAttributeBonus('inexistente'), {});
@@ -119,10 +100,10 @@ describe('oni attribute-resolver', () => {
     it('resolve atributos base + bonus de origem', () => {
         const resolved = resolveOniAttributes({
             baseAttributes: { vit: 5, dex: 3, for: 4, car: 1, fdv: 3, int: 2, sab: 2 },
-            originId: 'raiz_podre',
+            originId: 'exterior_corrompido',
             level: 1,
         });
-        assert.equal(resolved.vit, 7);
+        assert.equal(resolved.vit, 6);
         assert.equal(resolved.dex, 3);
         assert.equal(resolved.for, 4);
         assert.equal(resolved.car, 1);
@@ -134,7 +115,7 @@ describe('oni attribute-resolver', () => {
     it('resolve atributos com bonus fixo de nivel 16', () => {
         const resolved = resolveOniAttributes({
             baseAttributes: { vit: 5, dex: 3, for: 4, car: 1, fdv: 3, int: 2, sab: 2 },
-            originId: 'oni_comum',
+            originId: 'exterior_corrompido',
             level: 16,
         });
         assert.equal(resolved.fdv, 3 + 2);
@@ -144,7 +125,7 @@ describe('oni attribute-resolver', () => {
     it('resolve atributos com aumento de corpo demoniaco +2 FOR', () => {
         const resolved = resolveOniAttributes({
             baseAttributes: { vit: 5, dex: 3, for: 4, car: 1, fdv: 3, int: 2, sab: 2 },
-            originId: 'oni_comum',
+            originId: 'exterior_corrompido',
             level: 13,
             demonicBodyChoice: { attr: 'for', amount: 2 },
         });
@@ -155,7 +136,7 @@ describe('oni attribute-resolver', () => {
     it('aumento de corpo demoniaco so aceita VIT/FOR/DEX', () => {
         const resolved = resolveOniAttributes({
             baseAttributes: { vit: 5, dex: 3, for: 4, car: 1, fdv: 3, int: 2, sab: 2 },
-            originId: 'oni_comum',
+            originId: 'exterior_corrompido',
             level: 13,
             demonicBodyChoice: { attr: 'car', amount: 2 },
         });
@@ -165,7 +146,7 @@ describe('oni attribute-resolver', () => {
     it('resolve com bonus temporarios sem depender de Slayer', () => {
         const resolved = resolveOniAttributes({
             baseAttributes: { vit: 5, dex: 3, for: 4, car: 1, fdv: 3, int: 2, sab: 2 },
-            originId: 'oni_comum',
+            originId: 'exterior_corrompido',
             level: 5,
             temporaryBonuses: { vit: 2, for: 1 },
         });
@@ -176,7 +157,7 @@ describe('oni attribute-resolver', () => {
     it('resolveOniDisplay gera vit_display ate sab_display', () => {
         const display = resolveOniDisplay({
             baseAttributes: { vit: 5, dex: 3, for: 4, car: 1, fdv: 3, int: 2, sab: 2 },
-            originId: 'oni_comum',
+            originId: 'exterior_corrompido',
             level: 1,
         });
         assert.equal(display.vit_display, 6);
@@ -208,7 +189,7 @@ describe('oni attribute-resolver', () => {
     it('Actor Oni com chaves Slayer herdadas continua resolvendo atributos Oni', () => {
         const resolved = resolveOniAttributes({
             baseAttributes: { vit: 5, dex: 3, for: 4, car: 1, fdv: 3, int: 2, sab: 2 },
-            originId: 'oni_comum',
+            originId: 'exterior_corrompido',
             level: 5,
             temporaryBonuses: { metal_slayer_pdr_bonus: 999, marca_temp_for: 999 },
         });

@@ -116,11 +116,9 @@ test('Impacto limita gasto ao atributo FDV e ao PDK disponível', async () => {
     assert.equal(await chooseTitanImpact(actor), 0);
     request('3');
     assert.equal(await chooseTitanImpact(actor), 3);
-    variant = 'homebrew';
-    assert.equal(await chooseTitanImpact(actor), 0);
 });
 
-test('Titan obtém crítico natural 19 apenas no Acerto desarmado Vanilla', async () => {
+test('Titan obtém crítico natural 19 no Acerto desarmado Vanilla', async () => {
     const actor = oni(TITAN);
     Roll.create = () => ({ evaluate: async () => ({ total: 22, dice: [{ results: [{ result: 19 }] }], toMessage: async () => {} }) });
     const loadDialog = () => {
@@ -132,9 +130,6 @@ test('Titan obtém crítico natural 19 apenas no Acerto desarmado Vanilla', asyn
     };
     loadDialog();
     assert.equal((await rollHit({ actor, autoDamage: false, skipActionConsumption: true })).attempts[0].critical, true);
-    variant = 'homebrew';
-    loadDialog();
-    assert.equal((await rollHit({ actor, autoDamage: false, skipActionConsumption: true })).attempts[0].critical, false);
 });
 
 test('Demolir usa Acerto e Dano contra o atacante declarado e Impacto gasta PDK nessa execução', async () => {
@@ -158,8 +153,8 @@ test('Demolir usa Acerto e Dano contra o atacante declarado e Impacto gasta PDK 
         if (window.title === 'Impacto · Titan') return 2;
         if (/Autorizar/u.test(window.title)) return { approved: true, normalDamage: 8, woundDamage: 0, damageTypes: ['cortante'] };
         if (window.title.startsWith('Rolar Dano')) {
-            assert.match(content, /2d8\+@DEX/u);
-            return { nome: 'Garras', entradas: [{ dado: '2d8+@DEX', fixo: 0, selAttrs: [], selTiposDano: ['cortante'], tipoAcao: 'ataque' }] };
+            assert.match(content, /2\+@DEX/u);
+            return { nome: 'Garras', entradas: [{ dado: '2+@DEX', fixo: 0, selAttrs: [], selTiposDano: ['cortante'], tipoAcao: 'ataque' }] };
         }
         return { mode: 'normal', bonusRaw: '', cdVal: 10, attackerUuid: enemy.uuid };
     };

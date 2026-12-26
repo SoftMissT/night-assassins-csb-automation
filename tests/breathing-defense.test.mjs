@@ -67,3 +67,24 @@ test('Duro como Aço anula e consome a defesa', () => {
     assert.equal(result.negated, true);
     assert.doesNotMatch(result.patches['system.props.resp_metal_estado'], /steelDefense/);
 });
+
+test('Calmaria (Água 11ª) anula completamente o ataque e consome o estado', () => {
+    const result = resolveBreathingDefense({
+        amount: 35,
+        components: [{ label: 'Corte', types: ['cortante'], subtotal: 35 }],
+        props: {
+            resp_agua_estado: JSON.stringify({
+                version: 1,
+                calm: { negateNextAttack: true, source: 'agua_11' },
+            }),
+        },
+    });
+    assert.equal(result.amount, 0);
+    assert.equal(result.negated, true);
+    assert.deepEqual(
+        result.components.map((entry) => entry.subtotal),
+        [0]
+    );
+    assert.equal(JSON.parse(result.patches['system.props.resp_agua_estado']).calm, undefined);
+    assert.equal(result.patches['system.props.resp_efeito_flag'], '');
+});

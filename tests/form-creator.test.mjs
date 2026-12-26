@@ -198,7 +198,7 @@ describe('criador de Forma — contrato de 4 níveis', () => {
         const target = {
             name: 'Usuário de Duas Respirações', isOwner: true,
             system: { props: {
-                nome_slayer: 'Usuário de Duas Respirações', classe_escolhida: 'classe_usuario_de_duas_resp',
+                nome_slayer: 'Usuário de Duas Respirações', na_vanilla_class: 'classe_usuario_de_duas_resp',
                 resp_slayer_display: 'resp_slayer_agua', resp_slayer_display_2: 'resp_slayer_neve',
             } },
             createEmbeddedDocuments: assert.fail,

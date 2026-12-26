@@ -134,12 +134,10 @@ export async function resolveAutoDamage({
         globalThis.foundry?.utils?.randomID?.() ??
         globalThis.crypto?.randomUUID?.() ??
         String(Date.now());
-    const deferWindDamageDealt = successful.length > 1 && hitResult.formId?.startsWith('vento_');
     const oniTitanImpactEligible = classBasicAttack && hitResult.actionType === 'ataque' && hitResult.isTechnique !== true;
     const oniProps = actor.system?.props ?? {};
     const unarmed = hitResult.oniUnarmed ? oniUnarmedProfile(parseLevel(oniProps.nvl_oni ?? oniProps.nvl_num ?? oniProps.nvl_pj),
         hitResult.attackAttribute === 'DEX' ? 'claw' : 'martial') : null;
-    let windDamageDealt = 0;
     for (const attempt of successful) {
         let result;
         if (weaponItem && !(passivePlan && techniqueEntradas.length)) {
@@ -157,8 +155,6 @@ export async function resolveAutoDamage({
                 classBasicAttack,
                 oniTitanImpactEligible,
                 passiveExecutionId: hitResult.executionId,
-                passiveFormId: hitResult.formId,
-                deferWindDamageDealt,
                 passivePlan,
                 targets,
                 ...(attempt.flamingUniverse ? { flamingUniverse: attempt.flamingUniverse } : {}),
@@ -186,17 +182,9 @@ export async function resolveAutoDamage({
                 oniTitanImpactEligible,
                 oniToxicUnarmedCritical: Boolean(unarmed && attempt.critical),
                 passiveExecutionId: hitResult.executionId,
-                passiveFormId: hitResult.formId,
-                deferWindDamageDealt,
                 passivePlan,
                 targets,
             });
         }
-        windDamageDealt += Number(result?.windDamageDealt) || 0;
-    }
-    if (deferWindDamageDealt && windDamageDealt > 0) {
-        const { recordBreathingPassiveEvent } = await import('./breathing-combat-passives.mjs');
-        await recordBreathingPassiveEvent(actor, { type: 'damageDealt', formId: hitResult.formId,
-            executionId: hitResult.executionId, isTechnique: true, direct: true, hostile: true, amount: windDamageDealt });
     }
 }

@@ -20,11 +20,14 @@ function parseBonus(raw) {
  * @param {string} options.color
  * @returns {Promise<{mode:string,rollMode:string,bonusRaw:string,cdVal:number,rollCount:number}|null>}
  */
+const HIT_ACTION_KEYS = new Set(['ataque', 'especial', 'unica', 'completa', 'reacao']);
+
 export async function openHitDialog({
     attrName,
     attrVal,
     color,
     weapons = [],
+    usableForms = [],
     requiredWeapon = false,
     companionGuard = false,
     counterattackTarget = false,
@@ -32,15 +35,21 @@ export async function openHitDialog({
     oniUnarmedCritical = 20,
     missLimit,
 }) {
+    const autoSelectWeapon = !oniBasicAttack && weapons.length > 0;
     const weaponOptions = weapons
-        .map((weapon) => {
+        .map((weapon, index) => {
             const attributes = Array.isArray(weapon.attackAttributes)
                 ? weapon.attackAttributes.join('/')
                 : '';
             const profileLabel = weapon.profileName ? ` ${weapon.profileName}` : '';
             const value = `${weapon.id}|${Number.isInteger(weapon.profileIndex) ? weapon.profileIndex : 0}`;
-            return `<option value="${value}" data-critical="${weapon.effectiveCritical}" data-attributes="${attributes}">${weapon.name}${profileLabel} ${attributes || 'atributo do Actor'} crítico ${weapon.effectiveCritical}+</option>`;
+            const selected = autoSelectWeapon && index === 0 ? ' selected' : '';
+            return `<option value="${value}" data-critical="${weapon.effectiveCritical}" data-attributes="${attributes}"${selected}>${weapon.name}${profileLabel} ${attributes || 'atributo do Actor'} crítico ${weapon.effectiveCritical}+</option>`;
         })
+        .join('');
+    const hitActions = TIPOS_ACAO.filter((entry) => HIT_ACTION_KEYS.has(entry.key));
+    const formOptions = usableForms
+        .map((entry) => `<option value="${entry.uuid}">${entry.label}</option>`)
         .join('');
     const weaponAttributeOptions = [
         ...new Set(
@@ -77,19 +86,36 @@ export async function openHitDialog({
         <input type="number" id="na-ac-count" min="1" max="20" step="1" value="1" />
         <small>Uma rolagem por vez. Depois de cada resultado você confirma o acerto ou encerra a sequência.</small>
       </label>`}
+      ${usableForms.length ? `<div class="na-hit-grid">
+        <label class="na-hit-field">
+          <span>Tipo de ataque</span>
+          <select id="na-ac-attack-kind">
+            <option value="padrao" selected>Ataque Padrão</option>
+            <option value="forma">Ataque de Forma (Respiração)</option>
+          </select>
+        </label>
+        <label class="na-hit-field">
+          <span>Forma (se Ataque de Forma)</span>
+          <select id="na-ac-form">
+            <option value="">Selecionar forma…</option>
+            ${formOptions}
+          </select>
+        </label>
+      </div>` : ''}
       <label class="na-hit-field">
         <span>Tipo de ação</span>
         <select id="na-ac-action">
           <option value="">Não informar —</option>
-          ${TIPOS_ACAO.map((entry) => `<option value="${entry.key}"${oniBasicAttack && entry.key === 'ataque' ? ' selected' : ''}>${entry.label}</option>`).join('')}
+          ${hitActions.map((entry) => `<option value="${entry.key}"${oniBasicAttack && entry.key === 'ataque' ? ' selected' : ''}>${entry.label}</option>`).join('')}
         </select>
         <small>Identifica a técnica no chat. A rolagem de Acerto não gasta a ação.</small>
       </label>
       <label class="na-hit-field">
         <span>Arma usada / crítico</span>
         <select id="na-ac-weapon">
-          ${requiredWeapon ? '' : `<option value="">${oniBasicAttack ? 'Desarmado' : 'Sem arma'} crítico ${oniUnarmedCritical}</option>`}
+          ${oniBasicAttack && !requiredWeapon ? `<option value="" selected>Desarmado crítico ${oniUnarmedCritical}</option>` : ''}
           ${weaponOptions}
+          ${!requiredWeapon && !oniBasicAttack ? `<option value="">Sem arma crítico ${oniUnarmedCritical}</option>` : ''}
         </select>
         <small>${requiredWeapon ? 'A técnica está sincronizada com esta arma.' : 'O crítico vem da arma. Quebra da Respiração da Pedra reduz este número.'}</small>
       </label>
@@ -107,8 +133,8 @@ export async function openHitDialog({
           ${messageModeOptionsHtml()}
         </select>
       </label>
-      <label class="na-hit-field"><span><input type="checkbox" id="na-ac-physical-surprise" /> Ataque surpresa físico</span></label>
-      ${companionGuard || counterattackTarget ? `<label class="na-hit-field"><span><input type="checkbox" id="na-ac-companion-melee" /> Ataque corpo a corpo${companionGuard ? ' (−1 no primeiro Acerto pela Presença de Guarda)' : ''}</span></label>` : ''}
+      <label class="na-hit-checkbox"><input type="checkbox" id="na-ac-physical-surprise" /><span>Ataque surpresa físico</span></label>
+      ${companionGuard || counterattackTarget ? `<label class="na-hit-checkbox"><input type="checkbox" id="na-ac-companion-melee" /><span>Ataque corpo a corpo${companionGuard ? ' (−1 no primeiro Acerto pela Presença de Guarda)' : ''}</span></label>` : ''}
     </div>
   `;
 
@@ -142,6 +168,8 @@ export async function openHitDialog({
                             (form.elements['na-ac-weapon'].value ?? '').split('|')[1] ?? 0
                         ),
                         weaponAttribute: form.elements['na-ac-weapon-attribute'].value ?? '',
+                        attackKind: form.elements['na-ac-attack-kind']?.value ?? 'padrao',
+                        formItemUuid: form.elements['na-ac-form']?.value ?? '',
                     };
                 },
             },
@@ -168,6 +196,8 @@ export async function openHitDialog({
                             (form.elements['na-ac-weapon'].value ?? '').split('|')[1] ?? 0
                         ),
                         weaponAttribute: form.elements['na-ac-weapon-attribute'].value ?? '',
+                        attackKind: form.elements['na-ac-attack-kind']?.value ?? 'padrao',
+                        formItemUuid: form.elements['na-ac-form']?.value ?? '',
                     };
                 },
             },
@@ -193,6 +223,8 @@ export async function openHitDialog({
                             (form.elements['na-ac-weapon'].value ?? '').split('|')[1] ?? 0
                         ),
                         weaponAttribute: form.elements['na-ac-weapon-attribute'].value ?? '',
+                        attackKind: form.elements['na-ac-attack-kind']?.value ?? 'padrao',
+                        formItemUuid: form.elements['na-ac-form']?.value ?? '',
                     };
                 },
             },

@@ -19,7 +19,7 @@ describe('oni-action-service', () => {
         const state = {
             version: 1,
             turn: { movimento: 0, ataque: 1, especial: 0 },
-            round: { unica: 0, reacao: 0, lendaria: 0 },
+            round: { unica: 0, reacao: 0 },
         };
         const actor = makeActor({
             props: { nome_oni: 'Akuma', acoes_oni_dados: JSON.stringify(state) },

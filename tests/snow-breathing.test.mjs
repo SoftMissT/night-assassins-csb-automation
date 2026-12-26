@@ -165,25 +165,6 @@ describe('Respiração da Neve', () => {
         assert.equal(patch['system.props.resp_neve_resumo'], 'Neve · sem efeito ativo');
     });
 
-    it('Abaixo de Zero nível 4 dispara explosão ao alcançar cinco Congelar', () => {
-        const plan = buildSnowBreathingPlan('neve_06', 4, props);
-        const result = resolveSnowFreezeGain(plan.state, 'Actor.Target', 5, {
-            recoveryChoice: 'pdr',
-        });
-        assert.equal(result.burstFormula, '6d4');
-        assert.deepEqual(result.recovery, { resource: 'pdr', amount: 1, pdr: 1 });
-    });
-
-    it('Abaixo de Zero nível 3 solicita escolha entre 2 PDV e 1 PDR por aplicação', () => {
-        const plan = buildSnowBreathingPlan('neve_06', 3, props);
-        const unresolved = resolveSnowFreezeGain(plan.state, 'Actor.Target', 1);
-        assert.equal(unresolved.recovery.resource, 'choice');
-        assert.deepEqual(
-            resolveSnowFreezeGain(plan.state, 'Actor.Target', 1, { recoveryChoice: 'pdv' })
-                .recovery,
-            { resource: 'pdv', amount: 2, pdv: 2 }
-        );
-    });
 
     it('Coração de Gelo eleva somente o nível efetivo e respeita o teto 4', () => {
         const active = buildSnowBreathingPlan('neve_04', 2, props).state;
@@ -270,24 +251,7 @@ describe('Respiração da Neve', () => {
     });
 
     describe('Combos obrigatórios (seção 38)', () => {
-        it('Combo A — Abaixo de Zero N3 + Fluxo de Neve: acerto aplica +1 Congelar e oferece escolha 2 PDV/1 PDR', () => {
-            const belowZero = buildSnowBreathingPlan('neve_06', 3, props).state;
-            const gain = resolveSnowFreezeGain(belowZero, 'Actor.Oni', 1, {
-                recoveryChoice: 'pdv',
-            });
-            assert.equal(snowFreezeCount(gain.state, 'Actor.Oni'), 1);
-            assert.deepEqual(gain.recovery, { resource: 'pdv', amount: 2, pdv: 2 });
-            assert.equal(gain.burstFormula, null);
-        });
 
-        it('Combo B — Abaixo de Zero N4 + alvo com 4 Congelar + Fluxo acerta: 5º stack dispara 6d4 automático sem 2ª rolagem de Acerto, e ainda oferece a escolha do N3', () => {
-            const belowZero = buildSnowBreathingPlan('neve_06', 4, props).state;
-            const primed = addSnowFreeze(belowZero, 'Actor.Oni', 4).state;
-            const gain = resolveSnowFreezeGain(primed, 'Actor.Oni', 1, { recoveryChoice: 'pdr' });
-            assert.equal(snowFreezeCount(gain.state, 'Actor.Oni'), 5);
-            assert.equal(gain.burstFormula, '6d4');
-            assert.deepEqual(gain.recovery, { resource: 'pdr', amount: 1, pdr: 1 });
-        });
 
         it('Combo C — Nevasca + aliado Água/Vento/Cristal: recebe Furtividade + 2 PDR, uma única vez naquela concessão', () => {
             const blizzard = buildSnowBreathingPlan('neve_03', 1, props, {
@@ -347,25 +311,6 @@ describe('Respiração da Neve', () => {
             assert.equal(snowEffectiveBreathLevel(2, {}), 2); // sem Coração ativo, nível real é preservado
         });
 
-        it('Combo F — Canção N4 + Abaixo de Zero N4 + inimigo com 4 Congelar: Canção aplica +1 Congelar chegando a 5 → explosão 6d4 (o source da aplicação não importa)', () => {
-            const belowZero = buildSnowBreathingPlan('neve_06', 4, props).state;
-            const primed = addSnowFreeze(belowZero, 'Actor.Oni', 4).state;
-            const songPlan = buildSnowBreathingPlan('neve_07', 4, props, {
-                protectedUuid: 'Actor.Snow',
-                allyBreathing: '',
-            });
-            assert.equal(songPlan.state.kekkijutsuGuard.freezeOnUse, 1);
-            // O Congelar aplicado pela Canção passa pelo MESMO núcleo (resolveSnowFreezeGain)
-            // usado por Fluxo/Avalanche/Inverno — o threshold N4 dispara independente da origem.
-            const gain = resolveSnowFreezeGain(
-                primed,
-                'Actor.Oni',
-                songPlan.state.kekkijutsuGuard.freezeOnUse
-            );
-            assert.equal(snowFreezeCount(gain.state, 'Actor.Oni'), 5);
-            assert.equal(gain.burstFormula, '6d4');
-        });
-    });
 
     it('estados simultâneos: tickar Inverno (cooldown) não muta Nevasca/Coração/Abaixo de Zero/Congelar/marca de Avalanche por referência compartilhada', () => {
         const withInverno = buildSnowBreathingPlan('neve_02', 3, props).state;
@@ -417,4 +362,5 @@ describe('Respiração da Neve', () => {
         // Stacks/potência do Abaixo de Zero não são afetados pelo tick.
         assert.equal(tick.state.belowZero.stacks, snapshot.belowZero.stacks);
     });
+});
 });

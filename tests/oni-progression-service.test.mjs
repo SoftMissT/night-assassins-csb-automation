@@ -32,12 +32,12 @@ describe('oni progression core', () => {
         assert.equal(normalizeOniLevel(0), 1);
         assert.deepEqual(oniRank(7), {
             level: 7,
-            title: 'Candidato às Doze Kizuki',
+            title: 'Kizuki Inferior Intermediário',
             band: 'candidato',
         });
-        assert.deepEqual(oniRank(13), {
-            level: 13,
-            title: 'Lua Inferior Um',
+        assert.deepEqual(oniRank(12), {
+            level: 12,
+            title: 'Kizuki Supremo',
             band: 'lua_inferior',
         });
         assert.deepEqual(oniRank(20), { level: 20, title: 'Rei dos Onis', band: 'rei_oni' });
@@ -48,8 +48,8 @@ describe('oni progression core', () => {
         assert.equal(oniSpecializationRank(3), 'C');
         assert.equal(oniSpecializationRank(7), 'B');
         assert.equal(oniSpecializationRank(12), 'A');
-        assert.equal(oniSpecializationRank(16), 'S');
-        assert.equal(oniSpecializationRank(19), 'SS');
+        assert.equal(oniSpecializationRank(16), 'A');
+        assert.equal(oniSpecializationRank(19), 'A');
         assert.equal(oniKekkijutsuRank(3), 'inicial');
         assert.equal(oniKekkijutsuRank(5), 'C');
         assert.equal(oniKekkijutsuRank(9), 'B');
@@ -58,29 +58,28 @@ describe('oni progression core', () => {
         assert.equal(oniKekkijutsuRank(18), 'SS');
     });
 
-    it('escala ataques naturais marciais e de garra ou mordida', () => {
+    it('mantém ataques naturais oficiais 2+FOR (marcial) e 2+DEX (garra/mordida)', () => {
         assert.deepEqual(oniUnarmedProfile(1, 'martial'), {
             style: 'martial',
             attribute: 'FOR',
             formula: '2+FOR',
             supernatural: false,
         });
-        assert.equal(oniUnarmedProfile(4, 'bite').formula, '1d6+DEX');
-        assert.equal(oniUnarmedProfile(7, 'martial').formula, '2d6+FOR');
-        assert.equal(oniUnarmedProfile(10, 'claw').formula, '2d8+DEX');
-        assert.equal(oniUnarmedProfile(13, 'martial').formula, '3d8+FOR');
-        assert.equal(oniUnarmedProfile(16, 'bite').formula, '4d10+DEX');
-        assert.equal(oniUnarmedProfile(20, 'martial').formula, '6d10+FOR');
+        assert.equal(oniUnarmedProfile(4, 'bite').formula, '2+DEX');
+        assert.equal(oniUnarmedProfile(7, 'martial').formula, '2+FOR');
+        assert.equal(oniUnarmedProfile(10, 'claw').formula, '2+DEX');
+        assert.equal(oniUnarmedProfile(12, 'martial').formula, '2+FOR');
     });
 
-    it('descreve regeneração ativa, automática e reanexação sem executar rolagens', () => {
+    it('descreve regeneração ativa oficial (N2–N8 1d4+VIT; N9+ 2d4+VIT com Ação Única ou Especial)', () => {
         assert.deepEqual(oniRegenerationProfile(1), { available: false });
         assert.equal(oniRegenerationProfile(2).activeFormula, '1d4+VIT');
-        assert.equal(oniRegenerationProfile(5).activeFormula, '1d6+VIT');
+        assert.equal(oniRegenerationProfile(5).activeFormula, '1d4+VIT');
+        assert.equal(oniRegenerationProfile(9).activeFormula, '2d4+VIT');
         assert.deepEqual(oniRegenerationProfile(9).allowedActions, ['unique', 'special']);
         assert.equal(oniRegenerationProfile(9).reattachAvailable, true);
-        assert.equal(oniRegenerationProfile(13).automaticStartTurnFormula, 'VIT');
-        assert.equal(oniRegenerationProfile(17).limbsRegrowNextTurn, true);
+        assert.equal(oniRegenerationProfile(13).automaticStartTurnFormula, null);
+        assert.equal(oniRegenerationProfile(17).limbsRegrowNextTurn, false);
     });
 
     it('exige resultados persistidos para cada ganho aleatório alcançado', () => {

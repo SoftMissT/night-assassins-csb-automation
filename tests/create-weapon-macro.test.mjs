@@ -14,7 +14,7 @@ test('cria a arma com as escolhas dos dropdowns mesmo sem esses campos em FormDa
         acerto: 'FOR', destino: 'mundo', tipo: 'Corpo a corpo', municao: '4',
     };
     const pickers = {
-        'multi-select[name="propriedades"]': { value: ['Leve', 'Nichirin', 'Municiada', 'inválida'] },
+        'multi-select[name="propriedades"]': { value: ['Acuidade', 'Municiada', 'inválida'] },
         'multi-select[name="tipos"]': { value: ['cortante', 'trovejante', 'invalido'] },
     };
     const template = { id: 'NAWeaponTpl00001', name: 'NA Arma - Slayer', type: '_equippableItemTemplate' };
@@ -39,7 +39,7 @@ test('cria a arma com as escolhas dos dropdowns mesmo sem esses campos em FormDa
         } } },
     });
 
-    assert.equal(props.arma_propriedades, 'Leve / Nichirin / Municiada');
+    assert.equal(props.arma_propriedades, 'Acuidade / Municiada');
     assert.deepEqual(JSON.parse(props.arma_tipos_dano_json), ['cortante', 'trovejante']);
     assert.equal(props.arma_municao_atual, 4);
     assert.equal(props.arma_municao_capacidade, 4);

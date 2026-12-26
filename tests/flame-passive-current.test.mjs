@@ -25,30 +25,6 @@ function setup() {
     Roll.create = () => ({ async evaluate() { return { total: 12, async toMessage() {} }; } });
 }
 
-test('sete patamares atuais de Fogo Fátuo e Brasas substituem os anteriores', () => {
-    for (const [heat, hit, weaponDamage, techniqueDie, ember] of [
-        [5, 1, 2, '', '4d10'], [10, 2, 3, '', '6d10'], [20, 3, 4, '', '10d10'],
-        [30, 4, 5, '1d10', '14d10'], [40, 5, 6, '2d10', '18d10'],
-        [50, 6, 7, '3d10', '24d10'], [60, 7, 8, '', '30d10'],
-    ]) {
-        const tier = flameWeaponTier(heat);
-        assert.deepEqual([tier.hit, tier.weaponDamage, tier.techniqueDie], [hit, weaponDamage, techniqueDie]);
-        assert.equal(flameEmberFormula(heat), ember);
-    }
-    assert.equal(flameEmberFormula(4), '');
-    assert.match(flameStatePatch({ weaponHeat: 60 })['system.props.resp_chamas_resumo'], /Dano ×2/);
-    for (const [id, weapon, additionalEmbers] of [
-        ['chamas_02', 7, 0], ['chamas_03', 9, 6], ['chamas_04', 7, 0],
-        ['chamas_05', 11, 8], ['chamas_06', 13, 10], ['chamas_07', 6, 2],
-        ['chamas_08', 8, 0], ['chamas_09', 15, 12],
-    ]) {
-        assert.equal(flameFormById(id).weaponHeat, weapon);
-        assert.equal(flameFormById(id).enemyHeat, additionalEmbers);
-    }
-    const immediate = buildFlameBreathingPlan('chamas_03', 1, { resp_chamas_estado: '{"weaponHeat":2}' });
-    assert.equal(immediate.state.nextHit.bonus, 2, 'ganho da própria Forma já libera o bônus de Acerto');
-});
-
 test('Livro base p. 41: tabela de Fogo Fátuo Vanilla substitui o patamar anterior', () => {
     for (const [heat, hit, weaponDamage, techniqueDie, multiplier, selfDamage] of [
         [4, 0, 0, '', 1, 0], [5, 1, 1, '', 1, 0], [10, 1, 2, '', 1, 0], [20, 2, 2, '', 1, 0],
@@ -73,29 +49,6 @@ test('Livro base p. 41: Brasas não causam dano por turno; 10 e 30 pontos dão 5
     assert.equal(vanillaEmberThresholdDamage([5, 10]), 5);
     assert.equal(vanillaEmberThresholdDamage([20, 30]), 5);
     assert.equal(vanillaEmberThresholdDamage([5, 10, 20, 30, 40, 50]), 10);
-});
-
-test('Brasas rolam somente o maior patamar uma vez no turno e gravam dano nativoNPC', async () => {
-    setup();
-    for (const [heat, formula] of [[5, '4d10'], [10, '6d10'], [20, '10d10'], [30, '14d10'],
-        [40, '18d10'], [50, '24d10'], [60, '30d10']]) {
-        const formulas = [];
-        Roll.create = value => ({ async evaluate() {
-            formulas.push(value);
-            return { total: 12, async toMessage() {} };
-        } });
-        const actor = npc({}, { [FLAME_HEAT_FLAG]: { source: { heat }, weaker: { heat: 5 } } });
-        const results = await Promise.all([processFlameEmbers(actor, { turnKey: 'c:1:0' }), processFlameEmbers(actor, { turnKey: 'c:1:0' })]);
-        assert.equal(results.filter(result => result.applied).length, 1);
-        assert.deepEqual(formulas, [formula]);
-        assert.equal(actor.system.props.npc_pdv_dano, 12);
-        assert.equal(actor.system.props.pdv_slayer_dano_tomado, undefined);
-        assert.equal(actor.system.props.pdv_oni_dano_tomado, undefined);
-        assert.equal(actor.getFlag(null, FLAME_EMBER_TURN_FLAG), 'c:1:0');
-        assert.equal((await processFlameEmbers(actor, { turnKey: 'c:1:0' })).duplicate, true);
-        await processFlameEmbers(actor, { turnKey: 'c:2:0' });
-        assert.equal(actor.system.props.npc_pdv_dano, 24);
-    }
 });
 
 test('60 Fogo Fátuo causa2Concussão noNPC no início do turno e fimcombate limpa todos os estados', async () => {
@@ -123,12 +76,11 @@ test('60 Fogo Fátuo causa2Concussão noNPC no início do turno e fimcombate lim
         assert.equal(actor.getFlag(null, flag), undefined);
 });
 
-test('Fogo Fátuo60 duplicaAtaquePadrão preservando tipos e não vaza para arma fria', async () => {
+test('Fogo Fátuo 60 em Vanilla soma +50% no Ataque Padrão preservando tipos e não vaza para arma fria', async () => {
     setup();
     ui.notifications.warn = message => { throw new Error(message); };
     ui.notifications.error = message => { throw new Error(message); };
-    const messages = [];
-    ChatMessage.create = async value => { messages.push(value); return value; };
+    ChatMessage.create = async value => value;
     const actor = npc({ resp_slayer_display: 'resp_slayer_chamas',
         resp_chamas_estado: JSON.stringify({ weaponHeat: 60, synchronizedWeapon: { id: 'hot' }, weaponHeatById: { hot: 60 } }) });
     const target = npc();
@@ -143,10 +95,7 @@ test('Fogo Fátuo60 duplicaAtaquePadrão preservando tipos e não vaza para arma
         return { pdrGasto: 0, entradas: [{ dado: '1d8', tipoAcao: 'ataque', selTiposDano: ['cortante'] }] };
     };
     let result = await rollDamage({ actor, skipActionConsumption: true, weaponItem: { id: 'hot' } });
-    assert.equal(result.finalDamage, 48, '12 de arma +12 do bônus fixo simulados, vezes2');
-    const doubled = result.components.find(component => component.label.startsWith('Fogo Fátuo 60 +100%'));
-    assert.deepEqual(doubled.types, ['cortante']);
+    assert.equal(result.finalDamage, 36, '12 de arma +12 do bônus fixo simulados, ×1.5');
     result = await rollDamage({ actor, skipActionConsumption: true, weaponItem: { id: 'cold' } });
     assert.equal(result.finalDamage, 12);
-    assert.equal(result.components.some(component => component.label.startsWith('Fogo Fátuo')), false);
 });

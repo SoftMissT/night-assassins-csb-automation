@@ -962,3 +962,234 @@
 - **Causa:** o campo `numberField` existia, mas a ficha não tinha uma entrada confiável para abrir o diálogo que grava `resp_vento_cicatrizes` e `resp_vento_estado`.
 - **Correção:** os templates Slayer e NPC agora exibem `Editar Cicatrizes`, ligado a `openWindScarsDialog`. O teste de contrato confirma os dois botões e o diálogo continua cobrindo salvar, zero e cancelar.
 - **Regra preventiva:** distinguir o recurso Homebrew Corrente do Vendaval do campo Vanilla Cicatrizes antes de diagnosticar o botão de passivas.
+
+## 2026-12-01 — Stop GOAT escolheu pytest em suíte Node
+- **Erro:** o gate executou pytest -q no módulo sem package.json e bloqueou com exit 5.
+- **Causa:** a detecção global usava somente a existência de tests/ como evidência Python.
+- **Correção:** ajustar a seleção do runner no hook efetivo do Codex, com regressão e execução real de node --test.
+- **Regra preventiva:** identificar testes por manifesto e extensão; não ignorar exit 5 nem desligar o gate para contornar runner incorreto.
+
+## 2026-12-01 — Criar Arma Especial com campos inline
+- **Erro:** operador mostrou o criador sem layout utilizável e relatou slayer_class_duas_resp_compatibility: incompatible.
+- **Causa:** em investigação; captura confirma problema de UI, sem provar ainda a causa da incompatibilidade.
+- **Correção:** reproduzir UI com CSS real e rastrear compatibilidade antes de alterar regras.
+- **Regra preventiva:** testar formulário renderizado e criação ponta a ponta; preservar regra legítima de compatibilidade e dados existentes.
+
+## 2026-12-01 — Escopo corrigido: habilidades de armas e Slayer cortada
+- **Erro:** foquei Duas Respirações a partir da chave de compatibilidade citada.
+- **Causa:** nome técnico tratado como pista principal sem identificar a ação impedida.
+- **Correção:** operador esclareceu que não consegue colocar habilidades nas armas especiais e a ficha Slayer abre cortada; esses fluxos passam a ser o alvo.
+- **Regra preventiva:** confirmar interação concreta e reproduzir o clique/campo antes de atribuir causa a uma propriedade.
+
+## 2026-12-01 — Playwright em vez de controle nativo
+- **Erro:** usei CUA para acessar sessão GM aberta.
+- **Causa:** navegador Playwright estava sem autenticação e tentei aproveitar janela nativa.
+- **Correção:** operador pediu usar Playwright; retomar sem controlar janelas do PC.
+- **Regra preventiva:** validar pelo Playwright e tratar autenticação separadamente; respeitar preferência explícita do operador.
+
+## 2026-12-01 — Habilidades das armas também causam dano
+- **Erro:** limitei o cadastro a nome e descrição manual.
+- **Causa:** não verifiquei a execução ofensiva no fluxo completo de combate.
+- **Correção:** configurar e executar dano pelo pipeline existente, preservando habilidades sem dano e dados antigos.
+- **Regra preventiva:** cadastro de habilidade não está completo sem conferir seu uso, rolagem e aplicação no combate.
+
+## 2026-12-01 — Foundry de teste pelo launcher correto
+- **Erro:** usei localhost:30000/join para harness em vez de iniciar o Foundry de teste.
+- **Causa:** não localizei o launcher canônico quando a porta de QA estava offline.
+- **Correção:** operador indicou e autorizou C:/Users/monge/Desktop/foundry-teste.bat; usar sua instância no Playwright.
+- **Regra preventiva:** conferir launcher, dataPath, porta e mundo de QA antes dos testes; harness no core principal não comprova o mundo de teste.
+
+## 2026-12-01 — Gate de resultados do CodeQL
+- **Erro:** informei os jobs de análise aprovados sem distinguir o gate de resultados do code scanning.
+- **Causa:** sucesso da execução dos jobs tratado como ausência de alertas na revisão.
+- **Correção:** consultar o alerta e todos os checks do PR no SHA atual, corrigir sua causa e aguardar a reanálise.
+- **Regra preventiva:** release exige também o gate de resultados do code scanning aprovado, além dos jobs de análise e testes.
+
+## 2026-12-02 — Prioridade desktop nos diálogos
+- **Erro:** usei a janela estreita de 460 px como referência visual principal e entreguei interfaces apertadas/achatadas para uso no computador.
+- **Causa:** recomendações genéricas de responsividade móvel guiaram dimensões e densidade de diálogos de Foundry desktop.
+- **Correção:** desenhar e conferir primeiro em 1366x768 e 1920x1080, com larguras adequadas, hierarquia, colunas e respiro; janela estreita fica como fallback.
+- **Regra preventiva:** escolher dimensões e densidade pelo dispositivo real do operador; ausência de overflow não comprova qualidade visual.
+
+## 2026-12-02 — Verificação de dígitos sem regex de remoção de tags
+- **Erro:** a presença de dígitos em readAttributeField era verificada após remoção de tags com expressão multicaractere.
+- **Causa:** uma checagem numérica simples reutilizava um padrão de filtragem de HTML desnecessário e frágil.
+- **Correção:** aplicar a sequência explícita indicada pelo operador para retirar delimitadores e marcadores NBSP antes de testar dígitos, somente nesse trecho.
+- **Regra preventiva:** verificar números com normalização mínima; não usar regex de filtragem de tags como sanitização de HTML.
+
+## 2026-12-02 — Neutralização pontual de delimitadores no estado de Vida e Morte
+- **Erro:** parseLifeDeathState removia tags com uma expressão multicaractere antes de extrair o JSON.
+- **Causa:** a normalização do estado dependia de filtragem incompleta de marcação.
+- **Correção:** substituir apenas essa expressão por remoção de cada delimitador angular, conforme pedido; manter o restante do parser.
+- **Regra preventiva:** distinguir remoção de delimitadores de interpretação de HTML e conferir o caminho/regra do alerta mostrado antes de declarar sua resolução.
+
+## 2026-12-02 — Extrair o objeto JSON sem normalizar HTML no parser de ações
+- **Erro:** parseActionState removia marcação e decodificava entidades antes de localizar o objeto JSON embutido.
+- **Causa:** responsabilidades de HTML e estado de ações estavam misturadas no parser.
+- **Correção:** aplicar a extração entre a primeira chave de abertura e a última de fechamento da string original, com validação e fallback em JSON inválido, conforme pedido.
+- **Regra preventiva:** documentar diferenças de compatibilidade ao remover decodificação; não declarar equivalência total para JSON com entidades de aspas.
+
+## 2026-12-02 — Acompanhar publicação até o resultado da release
+- **Erro:** encerrei a execução após commit/push com os checks ainda pendentes, deixando o pedido de release incompleto.
+- **Causa:** tratei o bloqueio de merge como encerramento de todo o fluxo, sem concluir o acompanhamento dos checks e preparar os próximos passos possíveis.
+- **Correção:** retomar a skill release, conferir estado remoto atual, acompanhar os gates e publicar quando os requisitos forem atendidos; informar precisamente qualquer bloqueio externo restante.
+- **Regra preventiva:** commit e push não concluem release; comprovar tag, página pública, manifesto e assets, ou identificar o requisito externo que impede a publicação.
+
+## 2026-12-02 — Concluir os assets necessários à atualização do Foundry
+- **Erro:** deixei a publicação pendente após o operador reiterar que precisava da atualização no Foundry.
+- **Causa:** mantive o acompanhamento do processamento externo do code scanning sem concluir a exceção de publicação explicitamente apresentada ao operador.
+- **Correção:** após a confirmação do operador para criar a release, publicar o SHA testado da main, registrar a pendência do scanning e conferir manifesto, ZIP e URLs públicos.
+- **Regra preventiva:** autorização explícita do operador para publicar com uma pendência conhecida prevalece sobre a restrição da skill; commit/merge não substitui tag e assets consumidos pelo Foundry.
+
+## 2026-12-07 — Presumi o "outro projeto de sistema" errado
+- **Erro:** recomendei separar desenho e implementação supondo que o outro projeto era o vault Toemasa (Sistema/).
+- **Causa:** li os arquivos anexados e inferi o destino sem perguntar qual era o projeto; o operador tem um repo próprio, night-assassins-system.
+- **Correção:** abrir o repo night-assassins-system (D:\GIthub) e refazer a recomendação com base nele.
+- **Regra preventiva:** quando o operador citar "outro projeto" sem nome, perguntar ou listar D:\GIthub antes de recomendar.
+
+## 2026-12-11 - Id de template com mais de 16 caracteres quebra o Item arrastado do pack
+- **Erro:** publiquei o template de Kekkijutsu no pack com `_id` de 18 caracteres, julgando seguro porque o CLI empacotou e a Arma Especial (23) já usa um assim.
+- **Causa:** validei só o empacotamento e o caminho do criador; o Foundry instancia o documento com `id: null` e gera outro id na importação, então o Item arrastado do pack aponta para um template que não existe e abre vazio.
+- **Correção:** trocar para `NAKekkijutsuTpl1` (16 caracteres), manter o id antigo nas tabelas de reconhecimento e repetir o QA no Foundry real.
+- **Regra preventiva:** `_id` de documento em pack tem 16 caracteres alfanuméricos; "o CLI empacotou" não é prova. Todo Item novo em pack precisa do teste de arrastar até a ficha aberta.
+
+## 2026-12-11 - Declarei bloqueio no ambiente de teste sem procurar o launcher
+- **Erro:** parei no `.env` sem checar se o servidor de teste estava no ar nem como ele sobia.
+- **Causa:** não procurei o launcher que o operador já tinha pronto (`Desktop\foundry-teste.bat`, dados em `D:\FoundryData-Test`, porta 30001).
+- **Correção:** subir pelo `.bat`, abrir o mundo `qa-csb-na` pelo Setup e usar a sessão GM do navegador.
+- **Regra preventiva:** antes de dizer que está bloqueado por credencial, conferir launcher, `Config/options.json` e se o navegador já tem sessão; o módulo instalado no mundo de teste é cópia, então toda mudança precisa ser copiada e o servidor encerrado antes de trocar pastas de `packs/` (o Foundry trava os arquivos).
+
+## 2026-12-11 - Roteiro de QA leu a ficha antes de ela existir
+- **Erro:** no roteiro Playwright, `item.sheet.render(true)?.id` devolvia `undefined` e procurei o botão Usar só em `<button>`.
+- **Causa:** no Foundry 14 `render()` é assíncrono e a janela só entra nas instâncias depois; o botão "Usar Kekkijutsu" do CSB é um `<a>`.
+- **Correção:** aguardar o `render()`, ler `item.sheet.id` e procurar o controle pela chave `kekki_usar_botao`.
+- **Regra preventiva:** em roteiro de QA, separar falha do roteiro de falha do módulo antes de reportar resultado.
+
+## 2026-12-13 - Conferir a ficha atual antes de propor outro visual
+- **Erro:** pedi um print ao operador antes de abrir o mundo de testes disponível.
+- **Causa:** concentrei a avaliação nos templates do checkout sem conferir as alterações atuais no mundo.
+- **Correção:** abrir o QA na porta 30001 e mostrar a ficha renderizada para o operador indicar os ajustes.
+- **Regra preventiva:** em revisão de ficha existente, conferir primeiro a versão renderizada que o operador está usando.
+
+## 2026-12-13 - Tentei entrar no mundo QA sem senha
+- **Erro:** cliquei em Join como Gamemaster com a senha em branco (dois 401) em vez de procurar onde o projeto guarda a credencial.
+- **Causa:** presumi GM sem senha porque o log do Codex mostrava o login, sem conferir o arquivo de ambiente que a lição de 2026-12-11 já citava.
+- **Correção:** o operador apontou o arquivo de ambiente; o guard de segredos impede o agente de lê-lo, então o operador forneceu a credencial de teste no chat (ou pode fazer o login no painel). Nunca gravar a senha em arquivo.
+- **Regra preventiva:** em QA local com login, pedir o login ao operador na primeira tela; não tentar senha vazia nem contornar o guard de segredos. O usuário de QA do mundo `qa-csb-na` é o `LLM`, não o Gamemaster.
+
+## 2026-12-13 - Gastei o orçamento de tokens acompanhando uma varredura longa
+- **Erro:** esperei a varredura de 90 Formas com muitas chamadas de acompanhamento, com um agente em paralelo, até o operador mandar parar com 10% restante.
+- **Causa:** não considerei o tamanho do contexto (~400k) nem o custo de cada chamada ao planejar o teste.
+- **Correção:** parar, encerrar o agente e salvar o estado em handoff.
+- **Regra preventiva:** com contexto grande, compactar antes de tarefa nova; testar por amostra, esperar em poucas chamadas longas e avisar o custo antes de delegar.
+
+## 2026-12-13 — perguntei o alcance de uma ficha que já era a fonte
+
+- **Erro:** com a ficha v2.2 da Playful Cloud em mãos, perguntei até onde ir comparando com o modelo publicado de dois espíritos; o operador respondeu que a arma é de Renzai, sem segundo demônio, e apontou o Aetherion.
+- **Causa:** tratei o catálogo antigo como opção a preservar, quando a ficha entregue o substitui; não puxei o metal (Aetherion v3.1) que veio junto.
+- **Correção:** aplicar a ficha inteira: um Demônio (Renzai), FOR, metal Aetherion, Cor e Batismo registrados.
+- **Regra preventiva:** ficha entregue pelo operador é a fonte e substitui a publicada; perguntar só o que ela não define. Ler junto as notas de sistema que vierem anexas.
+
+## 2026-12-13 - Usar o MCP Blender solicitado pelo operador
+- **Erro:** iniciei uma geração externa e planejei usar Blender em processo separado quando o operador esperava o MCP Blender.
+- **Causa:** escolhi a ferramenta antes de confirmar o fluxo de modelagem utilizado pelo operador.
+- **Correção:** interromper a rota externa e conectar ao MCP Blender para trabalhar na cena aberta.
+- **Regra preventiva:** quando o operador indicar MCP Blender, usar essa conexão e conferir a cena ativa antes de criar o modelo.
+
+## 2026-12-13 — entreguei a arma como texto quando o operador quer ela funcionando
+
+- **Erro:** reescrevi a Playful Cloud só como dados e deixei Cadência, finalizadores e Liberações manuais.
+- **Causa:** tratei a pergunta de alcance sem resposta explícita como "só a ficha".
+- **Correção:** automatizar as habilidades, instalar no QA e testar no Foundry.
+- **Regra preventiva:** arma especial pedida pelo operador só está pronta quando as habilidades funcionam e foram testadas no mundo de teste.
+
+## 2026-12-13 — não abri o mundo de teste logo quando o operador pediu testes
+
+- **Erro:** pedido de "coloque no mundo de teste e teste tudo" e eu deixei o mundo fechado esperando os agentes; o operador teve que cobrar e repetir o caminho do lançador.
+- **Causa:** não havia página durável com o lançador e tratei a abertura como último passo.
+- **Correção:** abrir o mundo na hora (`C:\Users\monge\Desktop\foundry-teste.bat`, mais `--world=qa-csb-na`) e gravar `procedures/abrir-mundo-de-teste-foundry.md` no ai-memory.
+- **Regra preventiva:** pedido de teste no Foundry começa abrindo o mundo; a voz TANG-ROU vale em toda resposta.
+
+## 2026-12-13 — deixei o mundo na tela de login tendo a credencial de teste
+
+- **Erro:** abri o mundo de QA e não entrei; o operador já tinha passado o usuário e a senha no chat.
+- **Causa:** após a compactação tratei a credencial como perdida e não a busquei no histórico da própria sessão.
+- **Correção:** recuperar a credencial do histórico da conversa e entrar como o usuário de teste (localhost), sem gravá-la em arquivo nem repeti-la.
+- **Regra preventiva:** ao abrir o mundo de QA, já entrar; detalhe fornecido pelo operador e sumido pela compactação se busca no log da sessão antes de parar.
+
+## 2026-12-13 — agente grande lançado com o orçamento no fim
+
+- **Erro:** mandei a automação inteira da arma para um agente só; o operador chegou a 90% e precisou interromper no meio de uma edição.
+- **Causa:** não considerei o orçamento nem dividi a tarefa em entregas fechadas.
+- **Correção:** parar o agente, rodar a suíte e registrar o que ficou pela metade.
+- **Regra preventiva:** em sessão longa, delegar em partes pequenas que terminem sozinhas, começando pelo bloqueio que impede o teste.
+
+## 2026-12-14 — entreguei cinemática com formas primitivas quando o operador pediu nível de anime 3D
+
+- **Erro:** troquei o vídeo do pacto por um render de esferas fundidas e cor chapada; o operador achou podre e nada parecido com o estilo pedido.
+- **Causa:** tratei "estilo anime" como contorno preto e rampa de cor, e avaliei os quadros pela legibilidade, sem comparar com uma referência de qualidade antes de trocar o arquivo.
+- **Correção:** parar o render, restaurar o vídeo original e apresentar o caminho de produção com um quadro de amostra antes de renderizar a animação.
+- **Regra preventiva:** peça visual nova: aprovar um quadro-chave (style frame) com o operador antes de animar ou substituir o asset.
+
+## 2026-12-14 — desenhei a urna errada
+
+- **Erro:** a cinemática e o quadro-chave saíram com uma urna redonda tipo bacia; a urna da mesa é um baú longo laqueado, com correntes, cordão vermelho e selo de papel.
+- **Causa:** tirei o formato do vídeo antigo e não pedi nem procurei a referência visual do objeto.
+- **Correção:** refazer o quadro usando a imagem do operador como referência.
+- **Regra preventiva:** antes de desenhar objeto ou cenário da campanha, pedir ou procurar a arte de referência.
+
+## 2026-12-14 — propus vídeo na nuvem sem olhar o que havia na máquina
+
+- **Erro:** levei o operador ao Canva (plano pago) e sugeri sites externos para animar o pacto, com o MiniMax H3 já instalado e testado no ComfyUI local.
+- **Causa:** não inventariei as ferramentas locais antes de escolher o gerador.
+- **Correção:** subir o ComfyUI local e reaproveitar o grafo gravado no MP4 de um render anterior.
+- **Regra preventiva:** antes de propor serviço externo de imagem ou vídeo, verificar `Comfy-Desktop` em D: e F: (modelos e `output`) e dizer o que já existe.
+
+## 2026-12-14 — li "artes" como arte das armas, e eram as das urnas
+
+- **Erro:** respondi que o vídeo único dispensava a arte das 20 armas; o operador falava da arte das urnas, uma por arma.
+- **Causa:** tratei a urna enviada como a urna de todos os pactos sem confirmar.
+- **Correção:** inventariar as artes de urna existentes e planejar em cima delas.
+- **Regra preventiva:** quando houver um conjunto (armas, urnas, demônios), confirmar o que varia por item antes de desenhar a solução.
+
+## 2026-12-14 — contei arte antiga de urna como atual
+
+- **Erro:** apresentei as urnas de Orochimaru e Weal and Woe como arte disponível; o operador disse que são antigas.
+- **Causa:** ignorei que os arquivos estavam em `Referencias-historicas` e têm `HIST` no nome.
+- **Correção:** considerar atual só o baú enviado no chat.
+- **Regra preventiva:** arquivo em pasta ou nome `historico`/`HIST`/`.trash`/`bak` não vale como referência atual sem o operador confirmar.
+
+## 2026-12-14 — planejei a arma separada das respirações do portador
+
+- **Erro:** delimitei a automação da Playful Cloud sem as respirações de Sangue e Metal do Kim Min Jae.
+- **Causa:** tratei a arma como peça isolada e não perguntei quem a usa e com o quê.
+- **Correção:** incluir a ligação com as duas respirações no plano e revisar bônus, chat e preenchimento manual.
+- **Regra preventiva:** ao automatizar uma arma, começar pelo portador: ficha dele, respirações que usa e o que hoje ele preenche à mão.
+
+## 2026-12-14 — tratei como disponível o que só existe na cópia local
+
+- **Erro:** discuti a integração do Kim com o Sangue sem dizer de saída que o módulo publicado não tem Respiração do Sangue; o operador teve de apontar.
+- **Causa:** li o código da cópia de trabalho e não comparei com a versão publicada.
+- **Correção:** informar que o Sangue está sem commit e fora do módulo instalado.
+- **Regra preventiva:** ao responder se algo funciona na mesa, conferir a versão publicada (`git show <tag>:`) e separar "no código local" de "no módulo de vocês".
+
+## 2026-12-24 - checkout-index atropelou arquivo local preservado
+
+- **Erro:** ao limpar sujeira falsa de CRLF no git, rodei `git checkout-index -f -a` e ele sobrescreveu `.tang-rou/lessons.md` (alteração local preexistente que a estratégia mandava preservar).
+- **Causa:** tratei o checkout-index como "reescrever conteúdo do índice" sem lembrar que ele grava TODOS os arquivos do índice por cima do worktree, inclusive o único arquivo excluído da restauração.
+- **Correção:** reapliquei só o hunk de `lessons.md` do patch de backup 19:57 (`git apply --include=`).
+- **Regra preventiva:** para reescrever arquivos do índice sem tocar exceções, usar `git restore`/`git apply --include` com pathspec, nunca `checkout-index -f -a` com o tree sujo; e conferir `git status` das exceções logo depois.
+
+## 2026-12-26 - limpeza homebrew removeu demais e deixou o repo quebrado
+
+- **Erro:** a limpeza "vanilla estrito" apagou sistemas/arquivos e o operador disse que "tirou as coisas e não colocou as coisas corretamente"; a suíte ficou com 143 falhas em 33 arquivos e a tarefa foi rejeitada.
+- **Causa:** tratei a classificação oficial × homebrew como definitiva sem cruzar cada item com os PDFs e os testes de contrato; removi antes de repor equivalentes oficiais e deixei o worktree num meio-termo inconsistente.
+- **Correção:** passar a tarefa para o Gemini Antigravity via ai-memory messaging (`default/softmisst-night-assassins-csb-automation`, harness `antigravity-cli`) com estado atual, backup e SPEC; parar de editar por conta própria.
+- **Regra preventiva:** em limpeza de conteúdo, fechar primeiro a matriz item-a-item (PDF → fonte → catálogo gerado → teste) e só então apagar; nunca entregar com suíte vermelha nem delegar sem dizer o que ainda está quebrado.
+
+## 2026-12-26 — Gate de `brasas` no topo de `applyFlameAfterDamage` bloqueava Chamas Vanilla
+
+- **Erro:** `scripts/damage-relay.mjs:134` tinha `if (!isHomebrewExtra('brasas')) return null;` logo no início de `applyFlameAfterDamage`, tornando inalcançáveis o dano oficial de patamar 10/30 (`vanillaEmberThresholdDamage`, livro base p. 41), `flame.blockPenalty` e o teste de queda do *Universo Flamejante*.
+- **Causa:** ao desligar o extra Homebrew *Brasas Ardentes* (Exaustão em 5/20/40 e Atordoamento em 50), o gate foi posto antes de todo o pós-dano de Chamas em vez de cercar apenas os efeitos Homebrew.
+- **Correção:** substituído por `const homebrewBrasas = isHomebrewExtra('brasas')` cercando somente `thresholdExhaustion` (`[5,20,40]`) e `atordoamento` (`50`), mantendo o rastreamento de Esquentar, `vanillaEmberThresholdDamage` e `Universo Flamejante` ativos em Vanilla estrito.
+- **Regra preventiva:** ao desligar um extra Homebrew dentro de uma função que mistura regra oficial e extra, nunca usar early-return no topo; cercar apenas o ramo Homebrew e manter teste cobrindo o efeito oficial em Vanilla estrito.

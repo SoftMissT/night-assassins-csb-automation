@@ -4,18 +4,18 @@ const LEVEL_MAX = 20;
 const TITLES = Object.freeze([
     null,
     'Oni Recém-Transformado',
-    'Oni Faminto',
+    'Oni Iniciado',
     'Oni Sanguinário',
-    'Oni Predador',
-    'Oni Notório',
-    'Oni Aberrante',
-    'Candidato às Doze Kizuki',
-    'Lua Inferior Seis',
-    'Lua Inferior Cinco',
-    'Lua Inferior Quatro',
-    'Lua Inferior Três',
-    'Lua Inferior Dois',
-    'Lua Inferior Um',
+    'Oni Impositor',
+    'Oni Respeitado',
+    'Kizuki Inferior Iniciante',
+    'Kizuki Inferior Intermediário',
+    'Kizuki Inferior de Elite',
+    'Kizuki Superior Iniciante',
+    'Kizuki Superior Intermediário',
+    'Kizuki Superior de Elite',
+    'Kizuki Supremo',
+    'Kizuki Supremo',
     'Lua Superior Seis',
     'Lua Superior Cinco',
     'Lua Superior Quatro',
@@ -87,8 +87,6 @@ export function oniRank(level) {
 
 export function oniSpecializationRank(level) {
     const normalized = normalizeOniLevel(level);
-    if (normalized >= 19) return 'SS';
-    if (normalized >= 16) return 'S';
     if (normalized >= 12) return 'A';
     if (normalized >= 7) return 'B';
     if (normalized >= 3) return 'C';
@@ -106,39 +104,30 @@ export function oniKekkijutsuRank(level) {
     return null;
 }
 
-export function oniUnarmedProfile(level, style = 'martial') {
-    const normalized = normalizeOniLevel(level);
+export function oniUnarmedProfile(_level, style = 'martial') {
     const clawBite = style === 'claw' || style === 'bite' || style === 'clawBite';
     const attribute = clawBite ? 'DEX' : 'FOR';
-    let dice = '';
-    if (normalized >= 20) dice = '6d10';
-    else if (normalized >= 16) dice = '4d10';
-    else if (normalized >= 13) dice = '3d8';
-    else if (normalized >= 10) dice = '2d8';
-    else if (normalized >= 7) dice = '2d6';
-    else if (normalized >= 4) dice = '1d6';
-    const base = dice || '2';
     return Object.freeze({
         style: clawBite ? 'clawBite' : 'martial',
         attribute,
-        formula: `${base}+${attribute}`,
-        supernatural: normalized >= 4,
+        formula: `2+${attribute}`,
+        supernatural: false,
     });
 }
 
 export function oniRegenerationProfile(level) {
     const normalized = normalizeOniLevel(level);
     if (normalized < 2) return Object.freeze({ available: false });
-    const activeFormula = normalized >= 9 ? '2d4+VIT' : normalized >= 5 ? '1d6+VIT' : '1d4+VIT';
+    const activeFormula = normalized >= 9 ? '2d4+VIT' : '1d4+VIT';
     return Object.freeze({
         available: true,
         activeFormula,
         allowedActions: normalized >= 9 ? ['unique', 'special'] : ['special'],
         usesPerTurn: 1,
         blockedBySinceLastTurn: ['solar', 'glicinia', 'nichirin'],
-        automaticStartTurnFormula: normalized >= 13 ? 'VIT' : null,
+        automaticStartTurnFormula: null,
         reattachAvailable: normalized >= 9,
-        limbsRegrowNextTurn: normalized >= 17,
+        limbsRegrowNextTurn: false,
     });
 }
 

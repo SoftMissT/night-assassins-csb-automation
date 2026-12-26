@@ -5,30 +5,50 @@
 import { ATTR_NAMES, MODULE_ID } from './constants.mjs';
 import { resolveMessageMode } from './damage-formula.mjs';
 import { resolveSheetAttribute } from './sheet-attributes.mjs';
-import { isHomebrewExtra, ruleVariant } from './rules-profile.mjs';
+import { ruleVariant } from './rules-profile.mjs';
 import { openRollDialog } from './dialogs/roll-dialog.mjs';
 import { getRollStatusEffects, mergeRollMode } from './status-effects.mjs';
 import { consumeKakushiAdvantage, kakushiRollEffect } from './slayer/kakushi-service.mjs';
 import { offerMasterBattleCounterattack } from './slayer/master-battle-counterattack.mjs';
-import { activeMasterBattleInjury, MASTER_BATTLE_TACTICAL_INJURY } from './slayer/master-battle-injury.mjs';
-import { activeMasterBattleParryGuard, MASTER_BATTLE_PARRY_GUARD } from './slayer/master-battle-parry.mjs';
+import {
+    activeMasterBattleInjury,
+    MASTER_BATTLE_TACTICAL_INJURY,
+} from './slayer/master-battle-injury.mjs';
+import {
+    activeMasterBattleParryGuard,
+    MASTER_BATTLE_PARRY_GUARD,
+} from './slayer/master-battle-parry.mjs';
 import { recoverSlayerFolego } from './action-service.mjs';
 import { buildFlameInterception, parseFlameBreathingState } from './flame-breathing-service.mjs';
 import { consumeMetalSteelDefense, parseMetalBreathingState } from './metal-breathing-service.mjs';
 import { parseMistBreathingState } from './mist-breathing-service.mjs';
 import { parseSnowBreathingState } from './snow-breathing-service.mjs';
+import { parseWaterBreathingState } from './breath-service.mjs';
 import { derivedChannelForTest, resolveSlayerDerivedBonuses } from './derived-bonus-service.mjs';
 import { actorBuffSources } from './breathing-buffs.mjs';
-import { resolveCombatManeuverBonuses } from './combat-maneuver-service.mjs';
 import { hasBreathingPassive } from './breathing-passive-rules.mjs';
 import { parseWindBreathingState, vanillaScarCharismaBonus } from './wind-breathing-service.mjs';
-import { combatPassiveBonuses, passiveExecutionId, recordBreathingPassiveEvent } from './breathing-combat-passives.mjs';
+import { passiveExecutionId, recordBreathingPassiveEvent } from './breathing-combat-passives.mjs';
 import { oniSpecializationAbility, TITAN } from './oni/specialization-rules.mjs';
 import {
-    companionSocialBonus, consumeCompanionCoordination, offerCompanionInterception, pendingCompanionCoordination,
+    companionSocialBonus,
+    consumeCompanionCoordination,
+    offerCompanionInterception,
+    pendingCompanionCoordination,
 } from './slayer/companion-oni-service.mjs';
-
+
 import { resolveActorLoose } from './actor-resolution.mjs';
+/**
+ * Crítico Negativo em Defesa (1 natural): +1d4 de dano por dezena de dano recebido
+ * (0–19 = 1d4, 20–29 = 2d4, 30–39 = 3d4...).
+ * @param {number} incomingDamage
+ * @returns {number} quantidade de dados d4 extras
+ */
+export function criticalDefenseFumbleDice(incomingDamage) {
+    const value = Math.max(0, Number(incomingDamage) || 0);
+    return Math.max(1, Math.floor(value / 10));
+}
+
 function naturalD20(roll) {
     return Math.max(
         0,
@@ -122,13 +142,36 @@ async function doRoll({
         cdLine = ` | CD ${cdVal} → ${success ? '✅ Sucesso!' : '❌ Falha!'}`;
     }
 
-    const message = await roll.toMessage({
-        flavor: `<strong>${escapeHtml(test)}</strong> (${modeLabel})${attrLine ? ' — ' + escapeHtml(attrLine) : ''}${secLine}${bonusLine}${derivedLine}${statusLine}${cdLine}`,
-        speaker: ChatMessage.getSpeaker({ actor }),
-    }, { messageMode: resolveMessageMode(rollMode) });
-    if (['Bloqueio', 'Esquiva'].includes(test) && naturalD20(roll) === 20)
+    const nat = naturalD20(roll);
+    const isDefenseTest = ['Bloqueio', 'Esquiva'].includes(test);
+    let critLine = '';
+    if (nat === 20) {
+        critLine = isDefenseTest
+            ? ' | 🔥 CRÍTICO POSITIVO (20): nega o ataque e concede +2 de acerto no próximo ataque contra o inimigo até o fim do próximo turno'
+            : ' | 🔥 CRÍTICO POSITIVO (20)';
+    } else if (nat === 1) {
+        critLine = isDefenseTest
+            ? ' | 💥 CRÍTICO NEGATIVO (1): recebe +1d4 por dezena de dano (0–19 = 1d4, 20–29 = 2d4, 30–39 = 3d4...)'
+            : ' | 💥 CRÍTICO NEGATIVO (1)';
+    }
+
+    const message = await roll.toMessage(
+        {
+            flavor: `<strong>${escapeHtml(test)}</strong> (${modeLabel})${attrLine ? ' — ' + escapeHtml(attrLine) : ''}${secLine}${bonusLine}${derivedLine}${statusLine}${cdLine}${critLine}`,
+            speaker: ChatMessage.getSpeaker({ actor }),
+        },
+        { messageMode: resolveMessageMode(rollMode) }
+    );
+    if (isDefenseTest && nat === 20) {
         await recoverSlayerFolego(actor, 1);
-    return { roll, message, success };
+        const combat = globalThis.game?.combat;
+        await actor.setFlag?.(MODULE_ID, 'criticalDefenseRiposte', {
+            bonus: 2,
+            combatId: String(combat?.id ?? ''),
+            round: Number(combat?.round ?? 0),
+        });
+    }
+    return { roll, message, success, natural: nat };
 }
 
 async function confirmDefenseSuccess(result, test) {
@@ -167,7 +210,9 @@ export async function rollTest(options) {
     const attr = options.attr ?? '';
     const val = resolveSheetAttribute(actor, attr);
     if (val === null) {
-        ui.notifications?.error?.(`A ficha não possui um valor válido para ${String(attr).toUpperCase()}.`);
+        ui.notifications?.error?.(
+            `A ficha não possui um valor válido para ${String(attr).toUpperCase()}.`
+        );
         return;
     }
     const color = options.color ?? '';
@@ -200,6 +245,19 @@ export async function rollTest(options) {
     }
     if (['Bloqueio', 'Esquiva'].includes(test)) {
         const mistState = parseMistBreathingState(actor.system?.props?.resp_nevoa_estado);
+        const waterState = parseWaterBreathingState(actor.system?.props?.resp_agua_estado);
+        if (test === 'Bloqueio' && Number(waterState.block?.bonus) > 0) {
+            statusEffects.modifier += Number(waterState.block.bonus);
+            statusEffects.reasons.push(`Gota de Chuva +${waterState.block.bonus} Bloqueio`);
+        }
+        if (
+            test === 'Esquiva' &&
+            Number(waterState.water9?.turns) > 0 &&
+            Number(waterState.water9?.evasion) > 0
+        ) {
+            statusEffects.modifier += Number(waterState.water9.evasion);
+            statusEffects.reasons.push(`Respingos de Água +${waterState.water9.evasion} Esquiva`);
+        }
         const snowState = parseSnowBreathingState(actor.system?.props?.resp_neve_estado);
         const mistBonus = Number(mistState.fog?.bonus) || 0;
         const snowBonus =
@@ -229,8 +287,12 @@ export async function rollTest(options) {
     const isDefense = ['Bloqueio', 'Esquiva'].includes(test);
     const derivedChannel = derivedChannelForTest(test, options.modality ?? '');
     let prepared = {};
-    try { prepared = JSON.parse(actor.system?.props?.resp_passivas_defesa_forma || '{}') ?? {}; } catch {}
-    const preparedCurrent = isDefense && Boolean(prepared.combatId) &&
+    try {
+        prepared = JSON.parse(actor.system?.props?.resp_passivas_defesa_forma || '{}') ?? {};
+    } catch {}
+    const preparedCurrent =
+        isDefense &&
+        Boolean(prepared.combatId) &&
         prepared.combatId === String(game.combat?.uuid ?? game.combat?.id ?? '');
     // O "Bônus da ficha" de Defesa/Testes vale em todo teste, menos no Acerto,
     // que tem campo próprio.
@@ -245,59 +307,65 @@ export async function rollTest(options) {
         smellPerception: options.modality === 'olfato',
         runtimeSources: actorBuffSources(actor),
     }).channels;
-    const maneuverTargetUuid = [...(globalThis.game?.user?.targets ?? [])][0]?.actor?.uuid ?? '';
-    const maneuverBonuses = resolveCombatManeuverBonuses(actor, {
-        targetUuid: maneuverTargetUuid,
-        channel: derivedChannel ?? '',
-    });
     const derivedSources = [
         ...(derivedChannel ? (derivedChannels[derivedChannel]?.sources ?? []) : []),
         ...(derivedChannel === 'acerto' ? [] : derivedChannels.teste.sources),
-        ...(maneuverBonuses.defenseBonus && ['bloqueio', 'esquiva'].includes(derivedChannel)
-            ? [
-                  {
-                      value: maneuverBonuses.defenseBonus,
-                      label: 'Manobra',
-                      origin: 'Manobra de Combate',
-                  },
-              ]
-            : []),
     ];
-    const combatBonuses = combatPassiveBonuses(actor.system?.props ?? {});
     const kakushiEffect = kakushiRollEffect(actor, { ...options, testType: test });
     if (kakushiEffect.bonus)
         derivedSources.push({ value: kakushiEffect.bonus, label: 'Kakushi', origin: 'Classe' });
-    const controlledDefense = isDefense ? Number(combatBonuses.wind[derivedChannel]) || 0 : 0;
-    if (controlledDefense > 0) derivedSources.push({ value: controlledDefense, label: 'Corrente do Vendaval', origin: 'Respiração' });
-    if (options.physicalSave && combatBonuses.metal.physicalSaveAdvantage.includes(options.condition))
-        statusEffects.mode = mergeRollMode(statusEffects.mode, 'advantage');
-    const scarletEyesSources = isHomebrewExtra('olhos_escarlate') && hasBreathingPassive(actor.system?.props, 'Raposa') &&
+    const scarletEyesSources =
+        hasBreathingPassive(actor.system?.props, 'Raposa') &&
         ['SAB', 'INT'].includes(String(attr).toUpperCase())
-        ? [{ value: 2, label: 'Olhos Escarlate', origin: 'Respiração' }] : [];
+            ? [{ value: 2, label: 'Olhos Escarlate', origin: 'Respiração' }]
+            : [];
     if (derivedChannel === 'percepcaoVisual') derivedSources.push(...scarletEyesSources);
-    const canChooseVisual = !derivedChannel && !/audit/i.test(options.modality ?? '') &&
+    const canChooseVisual =
+        !derivedChannel &&
+        !/audit/i.test(options.modality ?? '') &&
         ['SAB', 'INT'].includes(String(attr).toUpperCase());
     const visualSources = canChooseVisual
-        ? [...derivedChannels.percepcaoVisual.sources, ...scarletEyesSources] : [];
+        ? [...derivedChannels.percepcaoVisual.sources, ...scarletEyesSources]
+        : [];
     const visualModifier = visualSources.reduce((sum, source) => sum + source.value, 0);
     const visualLabels = visualSources.map(
-        source => `${source.label} ${source.value >= 0 ? '+' : ''}${source.value}`
+        (source) => `${source.label} ${source.value >= 0 ? '+' : ''}${source.value}`
     );
-    const vitalResistance = Math.min(4, Math.max(0, Number(parseWindBreathingState(actor.system?.props?.resp_vento_estado).vitBonus) || 0));
+    const vitalResistance = Math.min(
+        4,
+        Math.max(
+            0,
+            Number(parseWindBreathingState(actor.system?.props?.resp_vento_estado).vitBonus) || 0
+        )
+    );
     if (!isDefense && String(attr).toUpperCase() === 'VIT' && vitalResistance > 0)
-        derivedSources.push({ value: vitalResistance, label: 'Resistência Vital', origin: 'Sangue Especial' });
+        derivedSources.push({
+            value: vitalResistance,
+            label: 'Resistência Vital',
+            origin: 'Sangue Especial',
+        });
     // Livro base p. 50 (Sangue Especial): +1 em testes de Carisma por Cicatriz, máximo +4.
-    const scarCharisma = !isDefense && String(attr).toUpperCase() === 'CAR' && ruleVariant('respiracao') === 'vanilla'
-        ? vanillaScarCharismaBonus(actor.system?.props) : 0;
-    if (scarCharisma > 0) derivedSources.push({ value: scarCharisma, label: 'Cicatrizes', origin: 'Sangue Especial' });
+    const scarCharisma =
+        !isDefense &&
+        String(attr).toUpperCase() === 'CAR' &&
+        ruleVariant('respiracao') === 'vanilla'
+            ? vanillaScarCharismaBonus(actor.system?.props)
+            : 0;
+    if (scarCharisma > 0)
+        derivedSources.push({
+            value: scarCharisma,
+            label: 'Cicatrizes',
+            origin: 'Sangue Especial',
+        });
     let derivedTotal = derivedSources.reduce((sum, source) => sum + source.value, 0);
     const derivedLabels = derivedSources.map(
         (source) => `${source.label} ${source.value >= 0 ? '+' : ''}${source.value}`
     );
     const iceHeartTestBonus = isDefense
         ? 0
-        : Number(parseSnowBreathingState(actor.system?.props?.resp_neve_estado).iceHeart?.testBonus) ||
-          0;
+        : Number(
+              parseSnowBreathingState(actor.system?.props?.resp_neve_estado).iceHeart?.testBonus
+          ) || 0;
     const notes = [];
     if (
         isDefense &&
@@ -306,8 +374,8 @@ export async function rollTest(options) {
     )
         notes.push('Duro como Aço: Vantagem nesta defesa (gasta ao rolar)');
     if (iceHeartTestBonus) notes.push(`Coração de Gelo +${iceHeartTestBonus} se houver CD`);
-    const companionSocial = !isDefense && String(attr).toUpperCase() === 'CAR'
-        && companionSocialBonus(actor) > 0;
+    const companionSocial =
+        !isDefense && String(attr).toUpperCase() === 'CAR' && companionSocialBonus(actor) > 0;
 
     const dialogResult = await openRollDialog({
         actor,
@@ -318,27 +386,44 @@ export async function rollTest(options) {
         bonuses: [...statusEffects.reasons, ...derivedLabels],
         notes,
         autoModifier: statusEffects.modifier + derivedTotal,
-        visualPerception: canChooseVisual ? { modifier: visualModifier, labels: visualLabels } : null,
+        visualPerception: canChooseVisual
+            ? { modifier: visualModifier, labels: visualLabels }
+            : null,
         companionSocial,
-        kakushiPulse: !isDefense && !kakushiEffect.bonus && ['corpo', 'mente'].includes(kakushiEffect.pulse)
-            ? kakushiEffect.pulse : '',
+        kakushiPulse:
+            !isDefense && !kakushiEffect.bonus && ['corpo', 'mente'].includes(kakushiEffect.pulse)
+                ? kakushiEffect.pulse
+                : '',
     });
     if (!dialogResult || dialogResult === 'cancel') return;
     const livePulse = kakushiRollEffect(actor).pulse;
-    if (dialogResult.kakushiPulse && !kakushiEffect.bonus && ['corpo', 'mente'].includes(livePulse) && livePulse === kakushiEffect.pulse) {
+    if (
+        dialogResult.kakushiPulse &&
+        !kakushiEffect.bonus &&
+        ['corpo', 'mente'].includes(livePulse) &&
+        livePulse === kakushiEffect.pulse
+    ) {
         derivedTotal += 1;
         derivedLabels.push('Kakushi +1');
     }
     if (Number.isFinite(options.forceDc)) dialogResult.cdVal = options.forceDc;
-    const attackerUuid = options.attackerUuid || dialogResult.attackerUuid ||
+    const attackerUuid =
+        options.attackerUuid ||
+        dialogResult.attackerUuid ||
         globalThis.game?.combat?.combatant?.actor?.uuid;
     const pressure = isDefense && pendingCompanionCoordination('pressure', actor, attackerUuid);
-    const tacticalInjury = isDefense && attackerUuid !== actor.uuid && attackerUuid ? activeMasterBattleInjury(actor) : null;
+    const tacticalInjury =
+        isDefense && attackerUuid !== actor.uuid && attackerUuid
+            ? activeMasterBattleInjury(actor)
+            : null;
     if (tacticalInjury?.id === 'open-guard') {
         derivedTotal -= 1;
         derivedLabels.push('Guarda Aberta -1');
     }
-    const parryGuard = isDefense && attackerUuid !== actor.uuid && attackerUuid ? activeMasterBattleParryGuard(actor) : null;
+    const parryGuard =
+        isDefense && attackerUuid !== actor.uuid && attackerUuid
+            ? activeMasterBattleParryGuard(actor)
+            : null;
     if (parryGuard) {
         derivedTotal -= 1;
         derivedLabels.push('Aparar Perfeito -1');
@@ -372,10 +457,24 @@ export async function rollTest(options) {
         dialogResult.mode = mergeRollMode(dialogResult.mode, 'advantage');
         metalSteelPatch = consumeMetalSteelDefense(metalState).patch;
     }
-    if (maneuverBonuses.advantage)
-        dialogResult.mode = mergeRollMode(dialogResult.mode, 'advantage');
     const kakushiAdvantage = kakushiRollEffect(actor).advantage;
     if (kakushiAdvantage) dialogResult.mode = mergeRollMode(dialogResult.mode, 'advantage');
+    const reflexCombatId = String(globalThis.game?.combat?.id ?? 'local');
+    const reflexRound = Number(globalThis.game?.combat?.round ?? 0);
+    const reflexFlag = actor.getFlag?.(MODULE_ID, 'markReflexRound');
+    const reflexUsedThisRound =
+        reflexFlag?.combatId === reflexCombatId && Number(reflexFlag?.round ?? 0) === reflexRound;
+    const canMarkReflex =
+        isDefense &&
+        Number(actor.system?.props?.marca_ativa) === 1 &&
+        !reflexUsedThisRound &&
+        dialogResult.mode !== 'advantage';
+    let markReflexUsedNow = false;
+    if (canMarkReflex) {
+        dialogResult.mode = mergeRollMode(dialogResult.mode, 'advantage');
+        statusEffects.reasons.push('Reflexo Marcado: Vantagem nesta defesa (1×/rodada)');
+        markReflexUsedNow = true;
+    }
     if (metalSteelPatch)
         await actor.update(metalSteelPatch, { naCsbAutomation: true, naBreathing: true });
 
@@ -403,17 +502,38 @@ export async function rollTest(options) {
         statusEffects,
     });
     if (result && kakushiAdvantage) await consumeKakushiAdvantage(actor);
+    if (result && markReflexUsedNow) {
+        await actor.setFlag?.(MODULE_ID, 'markReflexRound', {
+            combatId: reflexCombatId,
+            round: reflexRound,
+        });
+    }
     const flameInterceptReady =
         test === 'Bloqueio' &&
         Boolean(parseFlameBreathingState(actor.system?.props?.resp_chamas_estado).block?.intercept);
-    const hasCombatDefense = isDefense && ['Raposa', 'Metal', 'Vento', 'Som'].some(name => hasBreathingPassive(actor.system?.props, name));
-    const defenseSucceeded = result && (flameInterceptReady || hasCombatDefense)
-        ? await confirmDefenseSuccess(result, test) : false;
+    const hasCombatDefense =
+        isDefense &&
+        ['Raposa', 'Metal', 'Vento', 'Som'].some((name) =>
+            hasBreathingPassive(actor.system?.props, name)
+        );
+    const defenseSucceeded =
+        result && (flameInterceptReady || hasCombatDefense)
+            ? await confirmDefenseSuccess(result, test)
+            : false;
     if (result && pressure) await consumeCompanionCoordination(actor, pressure);
-    if (result && tacticalInjury?.id === 'open-guard' && activeMasterBattleInjury(actor) === tacticalInjury &&
-        (actor.isOwner || game.user?.isGM))
+    if (
+        result &&
+        tacticalInjury?.id === 'open-guard' &&
+        activeMasterBattleInjury(actor) === tacticalInjury &&
+        (actor.isOwner || game.user?.isGM)
+    )
         await actor.unsetFlag?.(MODULE_ID, MASTER_BATTLE_TACTICAL_INJURY);
-    if (result && parryGuard && activeMasterBattleParryGuard(actor) === parryGuard && (actor.isOwner || game.user?.isGM))
+    if (
+        result &&
+        parryGuard &&
+        activeMasterBattleParryGuard(actor) === parryGuard &&
+        (actor.isOwner || game.user?.isGM)
+    )
         await actor.unsetFlag?.(MODULE_ID, MASTER_BATTLE_PARRY_GUARD);
     if (isDefense && result?.success === false && !options.companionDefense) {
         result.companionInterception = await offerCompanionInterception(actor, {
@@ -429,20 +549,44 @@ export async function rollTest(options) {
         const ownToken = actor.getActiveTokens?.()[0];
         const enemyToken = attacker?.getActiveTokens?.()[0];
         if (ownToken && enemyToken && canvas?.grid?.measurePath)
-            distance = Number(canvas.grid.measurePath([ownToken.center, enemyToken.center]).distance);
-        await recordBreathingPassiveEvent(actor, { type: 'defense', success: defenseSucceeded,
-            perfect: defenseSucceeded && dialogResult.perfect === true, defenseType: test.toLowerCase(), channel: derivedChannel,
+            distance = Number(
+                canvas.grid.measurePath([ownToken.center, enemyToken.center]).distance
+            );
+        await recordBreathingPassiveEvent(actor, {
+            type: 'defense',
+            success: defenseSucceeded,
+            perfect: defenseSucceeded && dialogResult.perfect === true,
+            defenseType: test.toLowerCase(),
+            channel: derivedChannel,
             actionType: options.defensiveReaction || preparedCurrent ? 'reacao' : '',
-            isTechnique: preparedCurrent, formId: preparedCurrent ? prepared.formId : '', hostile: true,
-            targetUuid: attackerUuid, melee: dialogResult.melee === true || distance <= 1.5,
-            distanceMeters: Number.isFinite(distance) ? distance : dialogResult.melee ? 1.5 : Infinity,
-            executionId: options.executionId ?? passiveExecutionId(actor), eventId: passiveExecutionId(actor) });
-        if (preparedCurrent) await actor.update({ 'system.props.resp_passivas_defesa_forma': '' }, { naCsbAutomation: true });
+            isTechnique: preparedCurrent,
+            formId: preparedCurrent ? prepared.formId : '',
+            hostile: true,
+            targetUuid: attackerUuid,
+            melee: dialogResult.melee === true || distance <= 1.5,
+            distanceMeters: Number.isFinite(distance)
+                ? distance
+                : dialogResult.melee
+                  ? 1.5
+                  : Infinity,
+            executionId: options.executionId ?? passiveExecutionId(actor),
+            eventId: passiveExecutionId(actor),
+        });
+        if (preparedCurrent)
+            await actor.update(
+                { 'system.props.resp_passivas_defesa_forma': '' },
+                { naCsbAutomation: true }
+            );
     }
     if (result && options.physicalSave) {
-        const success = result.success ?? await confirmDefenseSuccess(result, 'Resistência física');
-        await recordBreathingPassiveEvent(actor, { type: 'physicalSave', condition: options.condition, success,
-            eventId: passiveExecutionId(actor) });
+        const success =
+            result.success ?? (await confirmDefenseSuccess(result, 'Resistência física'));
+        await recordBreathingPassiveEvent(actor, {
+            type: 'physicalSave',
+            condition: options.condition,
+            success,
+            eventId: passiveExecutionId(actor),
+        });
     }
     if (defenseSucceeded && test === 'Bloqueio') {
         const flameState = parseFlameBreathingState(actor.system?.props?.resp_chamas_estado);
@@ -483,24 +627,51 @@ export async function rollTest(options) {
             } else ui.notifications?.warn?.(interception.reason);
         }
     }
-    if (isDefense && result?.success !== false && naturalD20(result?.roll) === 20 && statusEffects.criticalAllowed !== false &&
-        (actor.isOwner || game.user?.isGM) && options.physicalDefense !== false &&
-        oniSpecializationAbility(actor.system?.props, TITAN, 'B')?.counterOnCriticalDefense) {
+    if (
+        isDefense &&
+        result?.success !== false &&
+        naturalD20(result?.roll) === 20 &&
+        statusEffects.criticalAllowed !== false &&
+        (actor.isOwner || game.user?.isGM) &&
+        options.physicalDefense !== false &&
+        oniSpecializationAbility(actor.system?.props, TITAN, 'B')?.counterOnCriticalDefense
+    ) {
         const attackerUuid = options.attackerUuid ?? dialogResult.attackerUuid;
-        const attacker = [...(game.combat?.combatants ?? [])].find(entry => entry.actor?.uuid === attackerUuid)?.actor;
-        if (attacker && attacker !== actor && await foundry.applications.api.DialogV2.confirm({
-            window: { title: 'Demolir · Titan' },
-            content: `<p>${test === 'Bloqueio' ? 'O Bloqueio físico' : 'A Esquiva'} defendeu o ataque? Você pode contra-atacar o atacante com um Ataque Padrão.</p>`,
-            yes: { label: 'Contra-atacar' }, no: { label: 'Dispensar' }, rejectClose: false,
-        })) {
+        const attacker = [...(game.combat?.combatants ?? [])].find(
+            (entry) => entry.actor?.uuid === attackerUuid
+        )?.actor;
+        if (
+            attacker &&
+            attacker !== actor &&
+            (await foundry.applications.api.DialogV2.confirm({
+                window: { title: 'Demolir · Titan' },
+                content: `<p>${test === 'Bloqueio' ? 'O Bloqueio físico' : 'A Esquiva'} defendeu o ataque? Você pode contra-atacar o atacante com um Ataque Padrão.</p>`,
+                yes: { label: 'Contra-atacar' },
+                no: { label: 'Dispensar' },
+                rejectClose: false,
+            }))
+        ) {
             const { rollHit } = await import('./hit-service.mjs');
-            await rollHit({ actor, targets: new Set([{ actor: attacker }]), forceActionType: 'ataque',
-                forceRollCount: 1, noPassiveGeneration: true, skipActionConsumption: true });
+            await rollHit({
+                actor,
+                targets: new Set([{ actor: attacker }]),
+                forceActionType: 'ataque',
+                forceRollCount: 1,
+                noPassiveGeneration: true,
+                skipActionConsumption: true,
+            });
         }
     }
-    if (test === 'Esquiva' && result && (result.success === true || defenseSucceeded) &&
-        dialogResult.perfect === true && (dialogResult.melee === true || options.melee === true)) {
-        const attacker = [...(game.combat?.combatants ?? [])].find(entry => entry.actor?.uuid === attackerUuid)?.actor;
+    if (
+        test === 'Esquiva' &&
+        result &&
+        (result.success === true || defenseSucceeded) &&
+        dialogResult.perfect === true &&
+        (dialogResult.melee === true || options.melee === true)
+    ) {
+        const attacker = [...(game.combat?.combatants ?? [])].find(
+            (entry) => entry.actor?.uuid === attackerUuid
+        )?.actor;
         await offerMasterBattleCounterattack(actor, attacker, { enemyMissed: true, melee: true });
     }
     return result;

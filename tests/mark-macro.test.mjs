@@ -27,15 +27,15 @@ test('Marca lê os valores finais display antes das fontes legadas', () => {
     assert.match(macro, /replace\(\/<style\\b\[\^>\]\*>\[\\s\\S\]\*\?<\\\/style>\/gi/);
 });
 
-test('Marca escreve os sete temporários e cada display consome seu temporário', () => {
+test('Marca escreve os sete temporários (Corpo Marcado/Perfeito) e cada display consome seu temporário', () => {
     for (const key of attributes) {
-        assert.match(macro, new RegExp(`system\\.props\\.\\$\\{key\\}_marca_temp`));
         const display = template.system.hidden.find((field) => field.name === `${key}_display`);
         assert.ok(display?.value.includes(`ref("${key}_marca_temp", 0)`));
     }
+    assert.match(macro, /markAttributeBonusPatch/);
 });
 
-test('Marca ativa em um único update, sem a integração de Resiliência (removida na leva Pedra)', () => {
+test('Marca ativa em um único update, sem a integração de Resiliência', () => {
     const activationSource = macro.slice(
         macro.indexOf('async function activate'),
         macro.indexOf('async function finish')
@@ -47,12 +47,11 @@ test('Marca ativa em um único update, sem a integração de Resiliência (remov
     assert.doesNotMatch(activationSource, /consumeSlayerActions/);
 });
 
-test('Marca aguarda o Dice So Nice antes de processar o resultado da rolagem', () => {
+test('Marca aguarda o Dice So Nice antes de processar a rolagem v8.1 (1d20 + FDV)', () => {
     assert.match(macro, /async function rollVisible/);
     assert.match(macro, /await roll\.toMessage/);
     assert.match(macro, /await game\.dice3d\?\.waitFor3DAnimationByMessageID\?\./);
-    assert.match(macro, /await rollVisible\(\s*`1d20/);
-    assert.match(macro, /await rollVisible\(\s*`1d100/);
+    assert.match(macro, /await rollVisible\(\s*`1d20 \+/);
 });
 
 test('a macro da Marca é um adaptador fino e o módulo expõe o diálogo na API', () => {

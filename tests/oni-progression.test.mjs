@@ -25,10 +25,10 @@ describe('Progressão Oni 1–20', () => {
             [11, 'B'],
             [12, 'A'],
             [15, 'A'],
-            [16, 'S'],
-            [18, 'S'],
-            [19, 'SS'],
-            [20, 'SS'],
+            [16, 'A'],
+            [18, 'A'],
+            [19, 'A'],
+            [20, 'A'],
         ];
         for (const [level, expected] of tabela) {
             it(`N${level} → ${expected ?? 'sem rank'}`, () => {
@@ -38,49 +38,48 @@ describe('Progressão Oni 1–20', () => {
     });
 
     describe('Patente automática', () => {
-        it('faixas e nomes específicos', () => {
+        it('faixas e nomes oficiais Vanilla (N1–N12)', () => {
             assert.equal(oniRank(1).title, 'Oni Recém-Transformado');
-            assert.equal(oniRank(6).band, 'oni');
-            assert.equal(oniRank(7).title, 'Candidato às Doze Kizuki');
-            assert.equal(oniRank(8).title, 'Lua Inferior Seis');
-            assert.equal(oniRank(13).band, 'lua_inferior');
+            assert.equal(oniRank(2).title, 'Oni Iniciado');
+            assert.equal(oniRank(4).title, 'Oni Impositor');
+            assert.equal(oniRank(5).title, 'Oni Respeitado');
+            assert.equal(oniRank(6).title, 'Kizuki Inferior Iniciante');
+            assert.equal(oniRank(7).title, 'Kizuki Inferior Intermediário');
+            assert.equal(oniRank(8).title, 'Kizuki Inferior de Elite');
+            assert.equal(oniRank(9).title, 'Kizuki Superior Iniciante');
+            assert.equal(oniRank(10).title, 'Kizuki Superior Intermediário');
+            assert.equal(oniRank(11).title, 'Kizuki Superior de Elite');
+            assert.equal(oniRank(12).title, 'Kizuki Supremo');
             assert.equal(oniRank(14).title, 'Lua Superior Seis');
-            assert.equal(oniRank(19).band, 'lua_superior');
             assert.equal(oniRank(20).title, 'Rei dos Onis');
         });
     });
 
-    describe('Dano desarmado por nível', () => {
-        it('N1 sem dado, sobrenatural só a partir de N4', () => {
+    describe('Dano desarmado oficial (sem escalada Homebrew)', () => {
+        it('N1–N12 marcial 2+FOR e garras/mordida 2+DEX', () => {
             assert.equal(oniUnarmedProfile(1).formula, '2+FOR');
             assert.equal(oniUnarmedProfile(1).supernatural, false);
-            assert.equal(oniUnarmedProfile(4).formula, '1d6+FOR');
-            assert.equal(oniUnarmedProfile(4).supernatural, true);
-        });
-        it('escalada marcial e garras/mordida', () => {
-            assert.equal(oniUnarmedProfile(10).formula, '2d8+FOR');
-            assert.equal(oniUnarmedProfile(13).formula, '3d8+FOR');
-            assert.equal(oniUnarmedProfile(16).formula, '4d10+FOR');
-            assert.equal(oniUnarmedProfile(20).formula, '6d10+FOR');
+            assert.equal(oniUnarmedProfile(4).formula, '2+FOR');
+            assert.equal(oniUnarmedProfile(10).formula, '2+FOR');
             const claw = oniUnarmedProfile(7, 'clawBite');
             assert.equal(claw.attribute, 'DEX');
-            assert.equal(claw.formula, '2d6+DEX');
+            assert.equal(claw.formula, '2+DEX');
         });
     });
 
-    describe('Regeneração por faixa', () => {
+    describe('Regeneração por faixa (Vanilla)', () => {
         it('gates e fórmulas', () => {
             assert.equal(oniRegenerationProfile(1).available, false);
             const n2 = oniRegenerationProfile(2);
             assert.deepEqual(n2.allowedActions, ['special']);
             assert.equal(n2.activeFormula, '1d4+VIT');
-            assert.equal(oniRegenerationProfile(5).activeFormula, '1d6+VIT');
+            assert.equal(oniRegenerationProfile(5).activeFormula, '1d4+VIT');
             const n9 = oniRegenerationProfile(9);
             assert.equal(n9.activeFormula, '2d4+VIT');
             assert.ok(n9.allowedActions.includes('unique'));
             assert.equal(n9.reattachAvailable, true);
-            assert.equal(oniRegenerationProfile(13).automaticStartTurnFormula, 'VIT');
-            assert.equal(oniRegenerationProfile(17).limbsRegrowNextTurn, true);
+            assert.equal(oniRegenerationProfile(13).automaticStartTurnFormula, null);
+            assert.equal(oniRegenerationProfile(17).limbsRegrowNextTurn, false);
         });
     });
 
